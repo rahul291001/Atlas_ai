@@ -112,3 +112,15 @@ def test_income_flow(client, session, monkeypatch):
     from atlas.tools.base import all_tools
 
     assert not [t.name for t in all_tools() if t.module == "income" and any(w in t.name for w in ("bid", "send", "contact", "submit"))]
+
+
+def test_questionable_work_is_skipped():
+    e = engine.evaluate(opp(title="Erase AI Watermarks for Publication", description="Remove the watermarks from 200 stock images. " * 10,
+                            skills=["Python", "Image Processing"]), MY_SKILLS, 60)
+    assert e["recommendation"] == "skip" and e["score"] <= 15 and "unlawful" in e["risks"][0]
+
+
+def test_big_budget_implies_bigger_scope():
+    e = engine.evaluate(opp(title="Simple AI tool", description="Small script, simple tool. " * 5,
+                            budget_aud_min=2250.0, budget_aud_max=4500.0), MY_SKILLS, 60)
+    assert e["complexity"] == "medium" and e["effective_hourly_aud"] < 150

@@ -43,15 +43,16 @@ class JobSpec:
     description: str
     enabled: bool = True
     max_attempts: int = 3
+    catch_up: bool = False  # run soon after start-up if the last scheduled run was missed (PC off/asleep)
 
 
 _JOBS: dict[str, JobSpec] = {}
 
 
-def job(name: str, schedule: str, description: str, enabled: bool = True, max_attempts: int = 3):
+def job(name: str, schedule: str, description: str, enabled: bool = True, max_attempts: int = 3, catch_up: bool = False):
     def deco(fn: JobFn) -> JobFn:
         validate_schedule(schedule)
-        _JOBS[name] = JobSpec(name, fn, schedule, description, enabled, max_attempts)
+        _JOBS[name] = JobSpec(name, fn, schedule, description, enabled, max_attempts, catch_up)
         return fn
 
     return deco
@@ -108,6 +109,33 @@ def ensure_jobs(session: Session) -> None:
         else:
             existing[spec.name].description = spec.description
     session.commit()
+    schedule_catch_ups(session)
+
+
+def _period(schedule: str) -> timedelta:
+    kind, _, rest = schedule.partition(":")
+    if kind == "interval":
+        return timedelta(seconds=int(rest))
+    return timedelta(days=1) if kind == "daily" else timedelta(days=7)
+
+
+def schedule_catch_ups(session: Session) -> list[str]:
+    """If a catch-up job missed its slot (or never ran), run it a couple of minutes after start-up."""
+    now = utcnow()
+    due = []
+    for i, spec in enumerate(s for s in _JOBS.values() if s.catch_up):
+        row = session.scalar(select(ScheduledJob).where(ScheduledJob.name == spec.name))
+        if row is None or not row.enabled:
+            continue
+        last_success = session.scalar(select(JobRun.started_at).where(JobRun.job == spec.name, JobRun.status.in_(("ok", "skipped")))
+                                      .order_by(JobRun.started_at.desc()))
+        if last_success is None or now - last_success > _period(row.schedule) + timedelta(hours=2):
+            soon = now + timedelta(minutes=2 + i)
+            if row.next_run is None or row.next_run > soon:
+                row.next_run = soon
+                due.append(spec.name)
+    session.commit()
+    return due
 
 
 def run_job(session: Session, settings: Settings, name: str, trigger: str = "schedule") -> JobRun:

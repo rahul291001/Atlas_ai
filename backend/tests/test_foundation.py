@@ -332,3 +332,16 @@ def test_topic_spending_rule_routes_deterministically():
 
     name, calls = match("am I spending too much on food?", RuleEnv(date(2026, 11, 30), "DMY"))
     assert calls[0].tool == "spending_on_topic" and calls[0].args == {"topic": "food"}
+
+
+def test_missed_backup_is_caught_up(session):
+    from atlas.db import utcnow
+    from atlas.models import ScheduledJob
+    from atlas.services import scheduler
+
+    row = session.scalar(select(ScheduledJob).where(ScheduledJob.name == "database_backup"))
+    row.next_run = utcnow() + timedelta(hours=20)  # as if the PC was off at 3am
+    session.commit()
+    due = scheduler.schedule_catch_ups(session)
+    assert "database_backup" in due and row.next_run <= utcnow() + timedelta(minutes=5)
+    assert "morning_briefing" not in due  # time-of-day jobs are not replayed late

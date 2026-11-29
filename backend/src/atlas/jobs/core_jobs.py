@@ -29,7 +29,7 @@ def task_reminders(session: Session, settings: Settings, params: dict) -> JobOut
     return JobOutput(f"Sent {len(due)} reminder(s).", {"task_ids": [t.id for t in due]}, skipped=not due)
 
 
-@job("database_backup", "daily:03:00", "Snapshot the ATLAS database (keeps the last 14).")
+@job("database_backup", "daily:03:00", "Snapshot the ATLAS database (keeps the last 14). Runs on start-up if missed.", catch_up=True)
 def database_backup(session: Session, settings: Settings, params: dict) -> JobOutput:
     path = backup_database(settings)
     if path is None:
@@ -37,7 +37,7 @@ def database_backup(session: Session, settings: Settings, params: dict) -> JobOu
     return JobOutput(f"Backed up to {path.name}.", {"file": path.name})
 
 
-@job("memory_housekeeping", "daily:04:00", "Remove expired temporary task context from memory.")
+@job("memory_housekeeping", "daily:04:00", "Remove expired temporary task context from memory.", catch_up=True)
 def memory_housekeeping(session: Session, settings: Settings, params: dict) -> JobOutput:
     n = purge_expired(session)
     return JobOutput(f"Removed {n} expired memory item(s).", {"removed": n}, skipped=n == 0)
@@ -63,7 +63,7 @@ def overdue_check(session: Session, settings: Settings, params: dict) -> JobOutp
     return JobOutput(f"{len(overdue)} overdue.", {"task_ids": [t.id for t in overdue]})
 
 
-@job("weekly_self_check", "weekly:6:19:00", "Weekly health report: failures, connections, AI, backups, disk.")
+@job("weekly_self_check", "weekly:6:19:00", "Weekly health report: failures, connections, AI, backups, disk.", catch_up=True)
 def weekly_self_check(session: Session, settings: Settings, params: dict) -> JobOutput:
     from atlas.services.vault_backup import self_check
 

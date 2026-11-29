@@ -100,7 +100,20 @@ function setSplash(text) {
 
 // ------------------------------------------------------------------ backend
 
+async function ensureOllama() {
+  // The local AI usually starts at Windows login; if it isn't running, start it.
+  const up = await new Promise((resolve) => {
+    const req = http.get({ host: '127.0.0.1', port: 11434, path: '/api/version', timeout: 1500 }, (res) => { res.resume(); resolve(res.statusCode === 200) })
+    req.on('error', () => resolve(false))
+    req.on('timeout', () => { req.destroy(); resolve(false) })
+  })
+  if (up) return
+  const exe = path.join(process.env.LOCALAPPDATA || '', 'Programs', 'Ollama', 'ollama app.exe')
+  if (fs.existsSync(exe)) spawn(exe, [], { detached: true, stdio: 'ignore', windowsHide: true }).unref()
+}
+
 async function startBackend() {
+  await ensureOllama()
   // Reuse an ATLAS that is already running (e.g. started from the .bat).
   if (await health(PREFERRED_PORT)) { port = PREFERRED_PORT; return }
   if (!fs.existsSync(PYTHON)) throw new Error(`Python environment not found at ${PYTHON}. Run "Start ATLAS.bat" once to set it up.`)

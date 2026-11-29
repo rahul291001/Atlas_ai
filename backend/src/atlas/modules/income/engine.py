@@ -24,6 +24,11 @@ SCAM = re.compile(r"\b(telegram|whatsapp|pay (me )?outside|upfront (fee|deposit)
                   r"crypto(currency)? payment|investment opportunity|guaranteed income|easy money|unpaid trial|"
                   r"free sample work|test task (for )?free)\b", re.I)
 VAGUE = 250
+# Work that is likely unlawful, against a platform's terms, or academic misconduct.
+QUESTIONABLE = re.compile(r"\b(remove|erase|strip|bypass)\b.{0,30}\b(watermarks?|drm|copy ?protection|licen[cs]e (check|key))\b|"
+                          r"\b(crack|keygen|cheat engine|aimbot)\b|\bfake (reviews?|accounts?|followers|documents?)\b|"
+                          r"\b(write|do|complete) my (thesis|assignment|exam|homework|essay)\b|\bbypass\b.{0,20}\b(captcha|verification|kyc)\b|"
+                          r"\bspam\b|\bmass (dm|messages?|emails?)\b", re.I)
 
 
 def evaluate(opp: dict[str, Any], my_skills: list[str], target_rate: float, rates_note: str = "") -> dict[str, Any]:
@@ -50,13 +55,18 @@ def evaluate(opp: dict[str, Any], my_skills: list[str], target_rate: float, rate
         complexity, hours = "low", (5, 15)
     else:
         complexity, hours = "medium", (20, 60)
-    est_hours = round((hours[0] + hours[1]) / 2)
-
     # money
     fee = PLATFORM_FEE.get(opp.get("source", ""), 0.0)
     lo, hi = opp.get("budget_aud_min"), opp.get("budget_aud_max")
     mid = midpoint(lo, hi)
     btype = opp.get("budget_type", "unknown")
+    # A large fixed budget is itself evidence of scope: clients rarely post $2k+ for a 10-hour job.
+    if btype == "fixed" and mid:
+        if mid >= 5000 and complexity != "high":
+            complexity, hours = "high", (80, 200)
+        elif mid >= 1500 and complexity == "low":
+            complexity, hours = "medium", (20, 60)
+    est_hours = round((hours[0] + hours[1]) / 2)
     effective_rate = None
     if mid:
         if btype == "hourly":
@@ -81,6 +91,9 @@ def evaluate(opp: dict[str, Any], my_skills: list[str], target_rate: float, rate
 
     risks: list[str] = []
     scam = SCAM.findall(text)
+    questionable = QUESTIONABLE.search(text)
+    if questionable:
+        risks.insert(0, f"Likely unlawful or against platform rules (\"{questionable.group(0)}\") - not worth the legal or account risk.")
     if scam:
         risks.append("Scam warning signs: " + ", ".join(sorted({s if isinstance(s, str) else s[0] for s in scam})) + ".")
     if desc_len < VAGUE:
@@ -98,7 +111,7 @@ def evaluate(opp: dict[str, Any], my_skills: list[str], target_rate: float, rate
     profit_pts = 25 * min(1.0, (effective_rate or target_rate * 0.6) / target_rate) if target_rate else 12
     complexity_pts = {"low": 15, "medium": 11, "high": 5}[complexity]
     score = 40 * fit + profit_pts + 20 * min(1.0, win / 0.3) + complexity_pts
-    if scam:
+    if scam or questionable:
         score = min(score, 15)
     if not have:
         score = min(score, 40)  # nothing you've actually done matches this work
@@ -107,7 +120,7 @@ def evaluate(opp: dict[str, Any], my_skills: list[str], target_rate: float, rate
         score = min(score, 35)
     score = round(score, 1)
     rate_ok = effective_rate is None or effective_rate >= 0.6 * target_rate
-    if scam or score < 45:
+    if scam or questionable or score < 45:
         rec = "skip"
     elif score >= 65 and win >= 0.08 and fit >= 0.5 and rate_ok:
         rec = "pursue"
@@ -121,7 +134,7 @@ def evaluate(opp: dict[str, Any], my_skills: list[str], target_rate: float, rate
     action = {
         "pursue": "Worth pursuing: read the full brief, ask one clarifying question, and send a tailored proposal.",
         "consider": "Possible: only bid if you can clarify scope and the rate works for you.",
-        "skip": "Skip: " + ("possible scam." if scam else "poor fit, low rate or too much competition."),
+        "skip": "Skip: " + ("likely unlawful or against platform rules." if questionable else "possible scam." if scam else "poor fit, low rate or too much competition."),
     }[rec]
     return {
         "score": score, "recommendation": rec, "next_action": action,
