@@ -8,6 +8,8 @@ import { invalidate, useApi } from '../../lib/hooks'
 import { timeAgo } from '../../lib/format'
 import type { Notification, Status } from '../../lib/types'
 
+const isDesktop = typeof window !== 'undefined' && !!(window as unknown as { atlasDesktop?: { isDesktop: boolean } }).atlasDesktop?.isDesktop
+
 export function Topbar({ onCommand }: { onCommand: () => void }) {
   const [clock, setClock] = useState(new Date())
   const [open, setOpen] = useState(false)
@@ -21,7 +23,8 @@ export function Topbar({ onCommand }: { onCommand: () => void }) {
   }, [])
 
   return (
-    <header className="relative z-30 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-line bg-abyss/40 px-6 backdrop-blur-xl">
+    <header className={clsx('relative z-30 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-line bg-abyss/40 px-6 backdrop-blur-xl',
+      isDesktop && 'app-drag pr-[150px]')}>
       <button onClick={onCommand}
         className="group flex w-full max-w-xl items-center gap-3 rounded-xl border border-line bg-black/25 px-4 py-2 text-left text-sm text-faint transition-all hover:border-cyan/40 hover:shadow-[0_0_24px_-10px_rgb(34_211_238/0.8)]">
         <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-cyan opacity-60" /><span className="relative h-2 w-2 rounded-full bg-cyan" /></span>

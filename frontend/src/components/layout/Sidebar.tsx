@@ -27,7 +27,7 @@ export function Sidebar() {
 
   return (
     <aside className="relative z-20 flex h-full w-[248px] shrink-0 flex-col border-r border-line bg-abyss/60 backdrop-blur-xl">
-      <div className="flex items-center gap-3 px-5 pb-6 pt-6">
+      <div className="app-drag flex items-center gap-3 px-5 pb-6 pt-6">
         <LogoMark size={38} />
         <div>
           <div className="font-display text-xl font-bold tracking-[0.28em] text-gradient">ATLAS</div>

@@ -1,0 +1,36 @@
+{
+  "name": "atlas-desktop",
+  "productName": "ATLAS",
+  "version": "1.0.0",
+  "description": "ATLAS - Personal AI Employee",
+  "main": "main.js",
+  "private": true,
+  "author": "ATLAS",
+  "scripts": {
+    "start": "electron .",
+    "icons": "electron scripts/make-icons.js",
+    "config": "node scripts/write-config.js",
+    "dist": "node scripts/write-config.js && electron-builder --win nsis"
+  },
+  "build": {
+    "appId": "com.atlas.personal",
+    "productName": "ATLAS",
+    "directories": { "output": "dist" },
+    "files": ["main.js", "preload.js", "splash.html", "assets/**"],
+    "extraResources": [{ "from": "build-resources/atlas-config.json", "to": "atlas-config.json" }],
+    "win": { "target": "nsis", "icon": "assets/icon-256.png" },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "ATLAS",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.0.0"
+  }
+}

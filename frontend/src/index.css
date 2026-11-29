@@ -91,6 +91,10 @@ body {
 *::-webkit-scrollbar { width: 8px; height: 8px; }
 *::-webkit-scrollbar-thumb { background: rgb(139 92 246 / 0.3); border-radius: 8px; }
 
+/* Desktop shell: the top bar doubles as the window's draggable title bar. */
+.app-drag { -webkit-app-region: drag; app-region: drag; }
+.app-drag button, .app-drag a, .app-drag input, .app-drag kbd, .app-no-drag { -webkit-app-region: no-drag; app-region: no-drag; }
+
 @layer components {
   /* Frosted glass panel with a faint inner highlight */
   .glass {

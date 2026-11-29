@@ -12,16 +12,28 @@ It runs entirely on your computer with a free local model (Ollama). Anything ext
 
 ## Quick start
 
-Double-click **`Start ATLAS.bat`**. It sets up on first run, starts the local AI, and opens <http://127.0.0.1:8000>.
+ATLAS is a Windows desktop app. Open **ATLAS** from the Start menu or the desktop shortcut. It starts its own engine, shows a splash screen, and opens in its own window.
 
-Prerequisites (one-time): Python 3.12+ with [uv](https://docs.astral.sh/uv/), Node 20+, and [Ollama](https://ollama.com) with a model:
+- **Closing the window** keeps ATLAS running in the system tray, so automations, reminders and the morning briefing keep working. Right-click the tray icon for quick actions, **Start with Windows**, or **Quit ATLAS**.
+- **Notifications** appear as native Windows notifications from ATLAS.
+- **Links** (job ads, Google sign-in) open in your normal browser.
+
+**Rebuild and reinstall the desktop app** after changing the code:
 
 ```powershell
-winget install Ollama.Ollama
-ollama pull qwen3:8b
+cd frontend; npm run build; cd ..\desktop; npm install; npm run dist
+.\dist\"ATLAS Setup 1.0.0.exe"
 ```
 
-Developer mode (auto-reload backend on `:8000`, Vite on `:5173`): `.\dev.ps1`
+**One-time prerequisites:**
+
+- Python 3.12+ with [uv](https://docs.astral.sh/uv/)
+- Node 20+
+- [Ollama](https://ollama.com) with a model: `winget install Ollama.Ollama`, then `ollama pull qwen3:8b`
+
+The installed app runs the backend from this project folder (`backend/.venv`). Run `Start ATLAS.bat` once on a new machine to set that up; it also runs ATLAS in a browser tab if you ever want that.
+
+**Developer mode** (backend with auto-reload on `:8000`, Vite on `:5173`): `.\dev.ps1`. To run the desktop shell from source: `cd desktop; npm start`.
 
 ## First-time setup in the app
 
@@ -87,6 +99,7 @@ The tests use synthetic data, a scripted fake model and a mocked Google API, so 
 ```
 backend/   FastAPI + SQLAlchemy + Alembic (src/atlas), tests/
 frontend/  React + TypeScript + Vite + Tailwind + Motion + Recharts
+desktop/   Electron shell: window, tray, notifications, installer
 docs/      architecture.md
 data/      your local database, backups, tokens  (git-ignored)
 creds/     keys and personal files you supplied   (git-ignored)

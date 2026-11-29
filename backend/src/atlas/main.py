@@ -29,6 +29,9 @@ def bootstrap(settings: Settings, *, start_worker: bool = True) -> None:
     from atlas.services import scheduler
 
     settings.ensure_dirs()
+    from atlas.services import notify
+
+    notify.DESKTOP_ENABLED = notify.DESKTOP_ENABLED and settings.desktop_notifications
     init_engine(settings.db_url)
     upgrade(settings.db_url)
     tools.load_all()
@@ -54,6 +57,11 @@ def _apply_saved_preferences(session) -> None:
 
 def create_app(settings: Settings | None = None, *, start_worker: bool = True) -> FastAPI:
     settings = settings or get_settings()
+    # The UI is served by this same server, so its own origin is always allowed.
+    for host in ("127.0.0.1", "localhost"):
+        own = f"http://{host}:{settings.port}"
+        if own not in settings.cors_origins:
+            settings.cors_origins.append(own)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):

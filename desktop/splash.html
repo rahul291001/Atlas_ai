@@ -1,0 +1,46 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline'" />
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; font-family: "Segoe UI", system-ui, sans-serif; }
+  .card {
+    position: absolute; inset: 20px; border-radius: 28px; display: grid; place-items: center;
+    background: radial-gradient(circle at 50% 35%, #0b1024 0%, #03040b 70%);
+    border: 1px solid rgba(148,163,255,.18);
+    box-shadow: 0 30px 80px -20px rgba(0,0,0,.9), 0 0 60px -20px rgba(34,211,238,.35);
+  }
+  .orb { position: relative; width: 170px; height: 170px; margin-top: -30px; }
+  .ring { position: absolute; inset: 0; border-radius: 50%; border: 2px solid transparent; }
+  .r1 { border-top-color: #22d3ee; border-right-color: #8b5cf6; animation: spin 2.2s linear infinite; }
+  .r2 { inset: 22px; border-bottom-color: #e879f9; border-left-color: #22d3ee; animation: spin 1.6s linear infinite reverse; }
+  .r3 { inset: 44px; border: 2px dashed rgba(125,211,252,.6); animation: spin 5s linear infinite; }
+  .core {
+    position: absolute; inset: 62px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #e0f7ff, #22d3ee 35%, #8b5cf6 75%, #3b0764);
+    box-shadow: 0 0 40px 10px rgba(34,211,238,.45), 0 0 90px 24px rgba(139,92,246,.35);
+    animation: pulse 1.4s ease-in-out infinite;
+  }
+  .pulse { position: absolute; inset: 40px; border-radius: 50%; border: 1px solid rgba(34,211,238,.5); animation: ping 2s ease-out infinite; }
+  h1 { position: absolute; bottom: 92px; margin: 0; letter-spacing: .5em; font-weight: 700; font-size: 26px;
+       background: linear-gradient(100deg,#e0f7ff,#22d3ee 40%,#8b5cf6 75%,#e879f9); -webkit-background-clip: text; color: transparent; }
+  #status { position: absolute; bottom: 60px; color: #8d97c2; font-size: 12px; letter-spacing: .25em; text-transform: uppercase; }
+  .bar { position: absolute; bottom: 44px; width: 180px; height: 2px; border-radius: 2px; overflow: hidden; background: rgba(148,163,255,.12); }
+  .bar::after { content: ""; position: absolute; inset: 0; width: 40%; background: linear-gradient(90deg, transparent, #22d3ee, transparent); animation: slide 1.2s ease-in-out infinite; }
+  @keyframes spin { to { transform: rotate(360deg) } }
+  @keyframes pulse { 50% { transform: scale(1.12) } }
+  @keyframes ping { 0% { transform: scale(.8); opacity: .9 } 100% { transform: scale(1.9); opacity: 0 } }
+  @keyframes slide { 0% { transform: translateX(-100%) } 100% { transform: translateX(260%) } }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="orb"><div class="pulse"></div><div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div><div class="core"></div></div>
+    <h1>ATLAS</h1>
+    <div id="status">Initialising…</div>
+    <div class="bar"></div>
+  </div>
+  <script>window.setStatus = (t) => { document.getElementById('status').textContent = t }</script>
+</body>
+</html>

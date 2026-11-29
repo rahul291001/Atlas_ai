@@ -68,6 +68,9 @@ class Settings(BaseSettings):
     google_client_secret_file: Path | None = None
     google_redirect_port: int = 8790
 
+    # Native toasts from the backend. The desktop app turns this off and shows its own.
+    desktop_notifications: bool = True
+
     # Background worker
     worker_enabled: bool = True
     worker_interval_seconds: int = 30
