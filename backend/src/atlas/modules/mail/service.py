@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import time
 from datetime import timedelta
 from typing import Any
 
@@ -97,6 +98,7 @@ def sync(session: Session, settings: Settings, days: int = 14, max_messages: int
             continue
         upsert(session, settings, gmail.get_message(settings, gid), mine, domains, overrides)
         added += 1
+        time.sleep(0.05)  # stay well under Gmail's per-user rate limit
         if added % 25 == 0:
             session.commit()
     _resolve_replied(session, mine)

@@ -247,3 +247,26 @@ def test_email_to_task_and_event_memory(client, session, google):
     client.post(f"/api/approvals/{aid}/decision", json={"approve": True})
     session.expire_all()
     assert session.scalar(select(MemoryItem).where(MemoryItem.kind == "event", MemoryItem.key.like("create_calendar_event_%")))
+
+
+def test_gmail_rate_limit_403_is_retried(monkeypatch):
+    from atlas.config import get_settings
+    from atlas.modules.google import client, oauth
+
+    calls = {"n": 0}
+
+    def handler(req):
+        calls["n"] += 1
+        if calls["n"] < 3:
+            return httpx.Response(403, json={"error": {"errors": [{"reason": "userRateLimitExceeded"}]}})
+        return httpx.Response(200, json={"ok": True})
+
+    monkeypatch.setattr(client, "transport", httpx.MockTransport(handler))
+    monkeypatch.setattr(oauth, "access_token", lambda s: "t")
+    monkeypatch.setattr(client.time, "sleep", lambda s: None)
+    assert client.request(get_settings(), "GET", "https://gmail.example/x") == {"ok": True} and calls["n"] == 3
+
+    monkeypatch.setattr(client, "transport", httpx.MockTransport(
+        lambda r: httpx.Response(403, json={"error": {"errors": [{"reason": "insufficientPermissions"}]}})))
+    with pytest.raises(client.GoogleApiError, match="tick every box"):
+        client.request(get_settings(), "GET", "https://gmail.example/x")
