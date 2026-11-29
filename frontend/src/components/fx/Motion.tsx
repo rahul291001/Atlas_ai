@@ -1,19 +1,17 @@
-import { animate, motion, useInView, useMotionValue, useTransform, type Variants } from 'motion/react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { animate, motion, useMotionValue, useTransform, type Variants } from 'motion/react'
+import { useEffect, useState, type ReactNode } from 'react'
 
 /** Number that counts up to its value when it scrolls into view / changes. */
 export function CountUp({ value, format = (n: number) => Math.round(n).toLocaleString('en-AU'), duration = 1.2 }:
   { value: number; format?: (n: number) => string; duration?: number }) {
-  const ref = useRef<HTMLSpanElement>(null)
-  const inView = useInView(ref, { once: true })
   const mv = useMotionValue(0)
   const text = useTransform(mv, (v) => format(v))
   useEffect(() => {
-    if (!inView) return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { mv.set(value); return }
     const c = animate(mv, value, { duration, ease: [0.16, 1, 0.3, 1] })
     return () => c.stop()
-  }, [inView, value, duration, mv])
-  return <motion.span ref={ref}>{text}</motion.span>
+  }, [value, duration, mv])
+  return <motion.span>{text}</motion.span>
 }
 
 /** Text that types itself out, with a blinking caret while typing. */

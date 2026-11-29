@@ -170,12 +170,19 @@ def subscriptions(txns: list[Transaction], rec: list[dict]) -> list[dict]:
     return subs
 
 
+BILL_CATEGORIES = {"Rent & Housing", "Utilities", "Phone & Internet", "Subscriptions", "Health & Insurance", "Education",
+                   "Buy Now Pay Later", "Fees & Charges"}
+
+
 def upcoming_bills(rec: list[dict], days: int = 30, as_of: date | None = None) -> list[dict]:
+    """Recurring commitments: bill-type categories, or anything paid monthly or less often."""
     start = as_of or today()
     end = start + timedelta(days=days)
     bills = []
     for r in rec:
         if r["direction"] != "out" or not r["next_expected"]:
+            continue
+        if r["category"] not in BILL_CATEGORIES and r["cadence"] in ("weekly", "fortnightly"):
             continue
         nxt = date.fromisoformat(r["next_expected"])
         step = {"weekly": 7, "fortnightly": 14, "monthly": 30, "quarterly": 91, "yearly": 365}[r["cadence"]]
@@ -236,6 +243,19 @@ def _full_months(months: list[MonthTotals], txns: list[Transaction]) -> list[Mon
     return out
 
 
+def _all_accounts_cover(session: Session, month: str) -> bool:
+    """True if every imported account has statements spanning the whole month."""
+    y, mo = map(int, month.split("-"))
+    start = date(y, mo, 1)
+    end = date(y + (mo == 12), mo % 12 + 1, 1) - timedelta(days=1)
+    for acc in session.scalars(select(Account)):
+        spans = [(i.period_start, i.period_end) for i in session.scalars(
+            select(StatementImport).where(StatementImport.account_id == acc.id)) if i.period_start and i.period_end]
+        if spans and not any(s <= start + timedelta(days=3) and e >= end - timedelta(days=3) for s, e in spans):
+            return False
+    return True
+
+
 def summary(session: Session, months_back: int = 12) -> dict:
     txns = load(session)
     if not txns:
@@ -271,11 +291,13 @@ def summary(session: Session, months_back: int = 12) -> dict:
     for c in categories:
         c["share"] = c["amount"] / spend_total
 
+    full_keys = {m.month for m in full}
     series = []
     for m in months:
         cats = by_cat.get(m.month, {})
         series.append({"month": m.month, "label": _label(m.month), "income": m.income / 100, "spending": m.spending / 100,
                        "other_in": m.other_in / 100, "net": m.net / 100, "transfers_out": m.transfers_out / 100,
+                       "complete": m.month in full_keys and _all_accounts_cover(session, m.month),
                        "categories": {c: v / 100 for c, v in cats.items() if v > 0}})
 
     # Month-over-month changes by category (latest full month vs previous)

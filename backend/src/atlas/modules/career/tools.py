@@ -276,7 +276,8 @@ def _career_section(session: Session) -> Section:
         return Section("career", "Career", [], status="not_connected", note="Upload your master resume to start matching jobs.")
     rows = session.execute(select(Job, JobAnalysis).join(JobAnalysis, JobAnalysis.job_id == Job.id)
                            .where(Job.status.in_(("new", "saved")), JobAnalysis.score >= 50)
-                           .order_by(JobAnalysis.score.desc()).limit(6)).all()
+                           .order_by(JobAnalysis.score.desc()).limit(20)).all()
+    rows = svc.dedupe(rows)[:6]
     items = [{"id": j.id, "title": j.title, "company": j.company, "location": j.location, "score": a.score,
               "salary_text": j.salary_text} for j, a in rows]
     due = svc.follow_ups(session)

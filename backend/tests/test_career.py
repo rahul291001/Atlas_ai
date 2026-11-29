@@ -220,3 +220,10 @@ def test_career_flow(client, session, monkeypatch):
     app = session.scalar(select(Application).where(Application.job_id == jid))
     assert app.status == "submitted" and app.follow_up_on is not None
     assert session.scalar(select(Task).where(Task.source_ref == f"job:{jid}")) is not None
+
+
+def test_verifier_ignores_numbers_inside_names():
+    s = resume.structure(RESUME_TEXT)
+    v = generate.Verifier(RESUME_TEXT, resume.resume_skills(RESUME_TEXT, s))
+    assert v.problems("I'd love to join Rapid7's detection team.") == []
+    assert v.problems("I cut alert noise by 7 percent.")  # a standalone figure is still checked

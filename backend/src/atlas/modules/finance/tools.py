@@ -214,7 +214,56 @@ register(Tool("ai_categorise_transactions", "finance", "Use the local AI to sugg
               Level.AMBER, NoArgs, _ai_cat))
 
 
+TOPICS = {
+    "food": ["Groceries", "Dining & Takeaway"], "eating out": ["Dining & Takeaway"], "takeaway": ["Dining & Takeaway"],
+    "groceries": ["Groceries"], "transport": ["Transport", "Rideshare"], "travel": ["Transport", "Rideshare", "Travel"],
+    "entertainment": ["Entertainment", "Gaming", "Subscriptions"], "fun": ["Entertainment", "Gaming", "Dining & Takeaway"],
+    "gambling": ["Gambling"], "betting": ["Gambling"], "bills": ["Utilities", "Phone & Internet", "Rent & Housing", "Health & Insurance"],
+    "subscriptions": ["Subscriptions"], "shopping": ["Shopping", "Buy Now Pay Later"], "housing": ["Rent & Housing"],
+}
+
+
+class TopicArgs(BaseModel):
+    topic: str = Field(description="One of: " + ", ".join(TOPICS))
+
+
+def _topic(ctx: ToolContext, a: TopicArgs) -> ToolResult:
+    cats = TOPICS.get(a.topic.lower().strip())
+    if not cats:
+        return ToolResult.fail(f"Unknown topic. Use one of: {', '.join(TOPICS)}.")
+    s = analytics.summary(ctx.session)
+    if s.get("empty"):
+        return ToolResult.fail(NO_DATA)
+    full_months = max(1, s["averages"]["months"])
+    rows = {c["category"]: c["amount"] for c in s["categories"]}
+    total = round(sum(rows.get(c, 0.0) for c in cats), 2)
+    spend = s["totals"]["spending"] or 1
+    per_month = [round(sum(m["categories"].get(c, 0) for c in cats), 2) for m in s["series"]]
+    data = {"topic": a.topic, "categories": {c: round(rows.get(c, 0.0), 2) for c in cats}, "total": total,
+            "share_of_spending": round(total / spend, 4), "by_month": dict(zip([m["label"] for m in s["series"]], per_month)),
+            "average_per_full_month": round(sum(per_month) / max(1, len(per_month)), 2), "months_in_data": len(per_month),
+            "full_months": full_months}
+    parts = ", ".join(f"{c} ${v:,.2f}" for c, v in data["categories"].items())
+    text = (f"{a.topic.title()} spending {s['range']['from']} to {s['range']['to']}: ${total:,.2f} ({parts}) - "
+            f"{data['share_of_spending']:.1%} of all spending, about ${data['average_per_full_month']:,.2f} a month.")
+    return ToolResult(True, text, data=data, kind="finance_topic", data_accessed=["transactions"])
+
+
+register(Tool("spending_on_topic", "finance", "Exact totals for a spending topic (food, transport, entertainment, bills, shopping, gambling...) computed in code.",
+              Level.GREEN, TopicArgs, _topic, read_only=True))
+
+
 # ------------------------------------------------------------------ rules
+
+
+@rule(26, "finance_topic")
+def _r_topic(text: str, env: RuleEnv):
+    if not re.search(r"\b(spend|spending|spent|cost|costs|budget)\b", text, re.I):
+        return None
+    for topic in sorted(TOPICS, key=len, reverse=True):
+        if re.search(rf"\b{re.escape(topic)}\b", text, re.I):
+            return [PlannedCall("spending_on_topic", {"topic": topic}, f"{topic} spending")]
+    return None
 
 @rule(25, "finance_latest")
 def _r_latest(text: str, env: RuleEnv):
@@ -276,9 +325,11 @@ def _finance_section(session: Session) -> Section:
     s = analytics.summary(session, months_back=3)
     if s.get("empty"):
         return Section("finance", "Finance", [], status="not_connected", note="Import a bank statement to see your finances.")
-    last = s["series"][-1]
+    complete = [m for m in s["series"] if m.get("complete")]
+    last = complete[-1] if complete else s["series"][-1]
     bills = s["upcoming_bills"][:5]
-    items = [{"month": last["label"], "income": last["income"], "spending": last["spending"], "net": last["net"]}]
+    items = [{"month": last["label"], "income": last["income"], "spending": last["spending"], "net": last["net"],
+              "complete": bool(last.get("complete"))}]
     head = f"{last['label']} spending ${last['spending']:,.0f}"
     if bills:
         head += f", {len(bills)} bill(s) due soon"

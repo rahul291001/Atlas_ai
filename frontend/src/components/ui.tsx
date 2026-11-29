@@ -180,8 +180,9 @@ export function Tabs<T extends string>({ value, onChange, tabs, id }: {
         <button key={t.value} onClick={() => onChange(t.value)}
           className={clsx('relative rounded-lg px-3.5 py-1.5 text-sm transition-colors', value === t.value ? 'text-white' : 'text-mute hover:text-ink')}>
           {value === t.value && (
-            <motion.span layoutId={`tab-${id}`} className="absolute inset-0 rounded-lg border border-cyan/30 bg-gradient-to-r from-cyan/15 to-violet/15"
-              transition={{ type: 'spring', stiffness: 400, damping: 32 }} />
+            <motion.span key={`tab-${id}-${t.value}`} initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1 }}
+              className="absolute inset-0 rounded-lg border border-cyan/30 bg-gradient-to-r from-cyan/15 to-violet/15 shadow-[0_0_18px_-8px_rgb(34_211_238)]"
+              transition={{ type: 'spring', stiffness: 420, damping: 28 }} />
           )}
           <span className="relative flex items-center gap-2">
             {t.label}

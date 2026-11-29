@@ -14,6 +14,7 @@ Pipeline for every request:
 from __future__ import annotations
 
 import json
+import re
 import time
 from dataclasses import dataclass, field
 from typing import Any
@@ -58,7 +59,9 @@ def _system_prompt(session: Session) -> str:
         "- If a tool result has status 'pending_approval', tell the user it is waiting for their approval - do NOT "
         "say it was done. If a tool failed, say so plainly.\n"
         "- If the request is ambiguous or needs information you do not have, ask one concise question.\n"
-        "- Do arithmetic with tools/data provided, not in your head.\n\n"
+        "- Never add, subtract or compute percentages yourself: quote numbers exactly as the tools return them, "
+        "and use the `calculate` tool for any new arithmetic.\n"
+        "- Describe categories exactly as named in the data; don't merge or relabel them.\n\n"
         f"{untrusted.UNTRUSTED_RULES}\n\n"
         f"What you know about {name} (from the user's own memory store):\n{mem or '- nothing stored yet'}"
     )
@@ -170,6 +173,16 @@ def handle(
         )
         steps.append({"phase": "understand", "detail": "No rule matched and the LLM is unavailable.", "planner": "none"})
 
+    if planner == "llm" and executed:
+        ungrounded = ungrounded_numbers(reply, executed)
+        if ungrounded:
+            reply = reply.rstrip() + (
+                "\n\n⚠ Check: these figures weren't produced by ATLAS's tools and may be the model's own estimate: "
+                + ", ".join(ungrounded[:6]) + ". The verified numbers are in the results below.")
+            steps.append({"phase": "validate", "detail": f"Ungrounded figures flagged: {', '.join(ungrounded[:6])}"})
+        else:
+            steps.append({"phase": "validate", "detail": "All figures in the reply match tool results."})
+
     pending = [o for o, _ in executed if o.status == "pending_approval"]
     if planner == "llm" and pending:
         reply = reply.rstrip() + "\n\n" + "\n".join(
@@ -182,6 +195,36 @@ def handle(
     session.add(msg)
     session.commit()
     return Turn(conv.id, msg.content, planner, steps, msg.id, int((time.perf_counter() - started) * 1000))
+
+
+_FIG = re.compile(r"\$?\d[\d,]*\.\d+%?|\$\d[\d,]*|\d+(?:\.\d+)?%")
+
+
+def _norm_num(s: str) -> float | None:
+    try:
+        return round(float(s.replace("$", "").replace(",", "").rstrip("%")), 2)
+    except ValueError:
+        return None
+
+
+def ungrounded_numbers(reply: str, executed: list[tuple[Outcome, str]]) -> list[str]:
+    """Money/decimal/percent figures in the model's reply that no tool returned."""
+    blob = json.dumps([{"s": o.summary, "d": o.result.data if o.result else None} for o, _ in executed], default=str)
+    known: set[float] = set()
+    for m in re.finditer(r"-?\d[\d,]*\.?\d*", blob):
+        v = _norm_num(m.group(0).lstrip("-"))
+        if v is not None:
+            known.add(v)
+            known.add(round(v * 100, 2))  # ratios shown as percentages
+            known.add(round(v, 0))
+            known.add(round(v, 1))
+    out = []
+    for m in _FIG.finditer(reply):
+        v = _norm_num(m.group(0))
+        if v is None or v in known or round(v, 0) in known or round(v, 1) in known:
+            continue
+        out.append(m.group(0))
+    return list(dict.fromkeys(out))
 
 
 def _llm_loop(

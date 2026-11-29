@@ -309,3 +309,26 @@ def test_backup(client):
     r = client.post("/api/backups")
     assert r.status_code == 201
     assert client.get("/api/backups").json()[0]["name"] == r.json()["name"]
+
+
+def test_calculate_tool_is_exact_and_safe(session, settings):
+    ctx = ToolContext(session=session, settings=settings)
+    o = execute(ctx, "calculate", {"expression": "(740.52 + 593.54) / 2"})
+    assert o.status == "executed" and o.result.data["value"] == 667.03
+    for bad in ("__import__('os').system('x')", "open('f')", "2**999999"):
+        assert execute(ctx, "calculate", {"expression": bad}).status == "failed"
+
+
+def test_ungrounded_figures_are_flagged(client, session, fake_llm):
+    fake_llm.reply(tool_calls=[("list_tasks", {"scope": "active"})])
+    fake_llm.reply("You have tasks worth $1,712.75 and you're 16.36% done.")
+    r = client.post("/api/assistant/message", json={"text": "how am I tracking overall, roughly"}).json()
+    assert "weren't produced by ATLAS's tools" in r["message"]["content"]
+    assert "$1,712.75" in r["message"]["content"].split("⚠")[1]
+
+
+def test_topic_spending_rule_routes_deterministically():
+    from atlas.orchestrator.rules import RuleEnv, match
+
+    name, calls = match("am I spending too much on food?", RuleEnv(date(2026, 11, 30), "DMY"))
+    assert calls[0].tool == "spending_on_topic" and calls[0].args == {"topic": "food"}

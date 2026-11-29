@@ -180,12 +180,12 @@ function MiniStat({ label, value, icon, onClick, tone, className, section }: {
 }
 
 function FinanceStat({ section, onClick, className }: { section?: BriefingSection; onClick: () => void; className?: string }) {
-  const s = section?.items[0] as { net?: number; month?: string; income?: number; expenses?: number } | undefined
+  const s = section?.items[0] as { net?: number; month?: string; income?: number; expenses?: number; complete?: boolean } | undefined
   return (
     <Panel className={className}>
       <button onClick={onClick} className="block w-full text-left">
         <div className="pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full bg-gradient-to-br from-go/25 to-transparent blur-2xl" />
-        <div className="flex items-center justify-between"><span className="label">Cash flow {s?.month ? `· ${s.month}` : ''}</span><Wallet className="h-4 w-4 text-go" /></div>
+        <div className="flex items-center justify-between"><span className="label">Cash flow {s?.month ? `· ${s.month}` : ''}{s && s.complete === false ? ' · partial' : ''}</span><Wallet className="h-4 w-4 text-go" /></div>
         <div className={clsx('mt-3 font-display text-4xl font-semibold', (s?.net ?? 0) < 0 ? 'text-stop' : 'text-white')}>
           {s?.net !== undefined ? <CountUp value={s.net} format={(n) => fmtMoney(n, true)} /> : '—'}
         </div>

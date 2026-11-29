@@ -200,20 +200,24 @@ def search(session: Session, settings: Settings, query: str | None = None, count
         scored.append((job, analyse(session, job, prof)))
     session.commit()
     scored.sort(key=lambda ja: -ja[1].score)
-    # the same ad is often listed under several locations: keep the best-scoring copy
-    seen: set[tuple[str, str]] = set()
-    deduped = []
-    for j, a in scored:
-        k = (re.sub(r"\W+", " ", j.title.lower()).strip(), j.company.lower().strip())
-        if k not in seen:
-            seen.add(k)
-            deduped.append((j, a))
-    scored = deduped
+    scored = dedupe(scored)
     return {
         "queries": queries, "sources": sorted(set(sources_used)), "errors": sorted(set(errors)),
         "searched": len(unique),
         "results": [{**job_dict(j), "analysis": analysis_dict(a)} for j, a in scored[:count]],
     }
+
+
+def dedupe(rows):
+    """The same ad is often listed under several locations: keep the first (best-scoring) copy."""
+    seen: set[tuple[str, str]] = set()
+    out = []
+    for j, a in rows:
+        k = (re.sub(r"\W+", " ", j.title.lower()).strip(), j.company.lower().strip())
+        if k not in seen:
+            seen.add(k)
+            out.append((j, a))
+    return out
 
 
 def import_job(session: Session, *, url: str | None = None, text: str | None = None) -> tuple[Job, JobAnalysis]:

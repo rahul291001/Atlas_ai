@@ -30,7 +30,8 @@ def _words(text: str) -> set[str]:
     return {w for w in re.findall(r"[a-z][a-z0-9+#.-]*", text.lower()) if w not in _STOP and len(w) > 2}
 
 
-_NUM_RX = re.compile(r"\d[\d,]*(?:\.\d+)?\s*(?:%|\+|k\b)?", re.I)
+# Standalone figures only: digits inside names like "Rapid7" or "SC-300" aren't claims.
+_NUM_RX = re.compile(r"(?<![A-Za-z0-9-])\d[\d,]*(?:\.\d+)?\s*(?:%|\+|k\b)?(?![A-Za-z0-9-])", re.I)
 
 
 def _numbers(text: str) -> set[str]:

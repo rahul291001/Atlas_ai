@@ -125,8 +125,8 @@ def jobs(status: str | None = None, min_score: float = 0, limit: int = 100, sess
         stmt = stmt.where(Job.status != "dismissed")
     if min_score:
         stmt = stmt.where(JobAnalysis.score >= min_score)
-    rows = session.execute(stmt.order_by(JobAnalysis.score.desc().nullslast(), Job.fetched_at.desc()).limit(min(limit, 300))).all()
-    return [{**svc.job_dict(j), "analysis": svc.analysis_dict(a)} for j, a in rows]
+    rows = session.execute(stmt.order_by(JobAnalysis.score.desc().nullslast(), Job.fetched_at.desc()).limit(min(limit, 300) * 2)).all()
+    return [{**svc.job_dict(j), "analysis": svc.analysis_dict(a)} for j, a in svc.dedupe(rows)][:limit]
 
 
 @router.get("/jobs/{job_id}")

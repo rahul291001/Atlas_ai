@@ -193,7 +193,11 @@ def test_finance_via_assistant(client):
     assert "income" in r["message"]["content"].lower()
     r = client.post("/api/assistant/message", json={"text": "how much did I spend on groceries"}).json()
     step = [s for s in r["message"]["steps"] if s["phase"] == "execute"][0]
-    assert step["args"]["category"] == "Groceries"
+    assert step["tool"] == "spending_on_topic" and step["args"] == {"topic": "groceries"}
+    assert step["data"]["categories"] == {"Groceries": pytest.approx(step["data"]["total"])}
+    r = client.post("/api/assistant/message", json={"text": "how much did I spend at Woolworths"}).json()
+    step = [s for s in r["message"]["steps"] if s["phase"] == "execute"][0]
+    assert step["tool"] == "search_transactions" and step["args"]["merchant"] == "woolworths"
 
 
 def test_never_any_payment_tools():

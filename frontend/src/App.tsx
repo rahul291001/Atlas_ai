@@ -1,4 +1,4 @@
-import { AnimatePresence } from 'motion/react'
+import { AnimatePresence, MotionConfig } from 'motion/react'
 import { useEffect, useState } from 'react'
 import { Route, Routes, useLocation } from 'react-router-dom'
 import { Background } from './components/fx/Background'
@@ -29,6 +29,7 @@ export default function App() {
   }, [])
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="flex h-full">
       <Background />
       <Sidebar />
@@ -54,5 +55,6 @@ export default function App() {
       <CommandPalette open={palette} onClose={() => setPalette(false)} />
       <Toaster />
     </div>
+    </MotionConfig>
   )
 }
