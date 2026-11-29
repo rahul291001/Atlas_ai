@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import importlib
 
-MODULES: list[str] = ["finance"]
+MODULES: list[str] = ["finance", "career"]
 
 
 def load_all() -> None:
