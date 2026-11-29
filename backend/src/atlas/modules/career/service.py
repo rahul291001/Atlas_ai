@@ -126,6 +126,13 @@ def analyse(session: Session, job: Job, prof: matching.Profile | None = None) ->
     if not prof.skills:
         raise CareerError("Upload your master resume first so jobs can be matched against it.")
     r = matching.score(job_dict(job), prof)
+    from atlas.modules.career.growth import preference_adjustment
+
+    penalty, why = preference_adjustment(session, job)
+    if penalty:
+        r["score"] = round(max(0.0, r["score"] - penalty), 1)
+        r["concerns"] = why + r["concerns"]
+        r["breakdown"]["preferences"] = {"points": -penalty, "max": 0, "detail": " ".join(why)}
     a = session.scalar(select(JobAnalysis).where(JobAnalysis.job_id == job.id))
     master = get_master(session)
     values = dict(resume_id=master.id if master else None, score=r["score"], breakdown=r["breakdown"],

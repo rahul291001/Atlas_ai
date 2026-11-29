@@ -26,3 +26,6 @@ dist/
 .DS_Store
 Thumbs.db
 .vscode/
+
+# Downloaded engines and models
+runtime/

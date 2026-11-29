@@ -177,6 +177,10 @@ def patch_job(job_id: int, body: JobPatch, session: Session = SessionDep):
         raise HTTPException(400, "invalid status")
     for k, v in changes.items():
         setattr(j, k, v)
+    if changes.get("status") == "dismissed":
+        from atlas.modules.career.growth import record_dismissal
+
+        record_dismissal(session, j)
     if any(k != "status" for k in changes):
         try:
             svc.analyse(session, j)

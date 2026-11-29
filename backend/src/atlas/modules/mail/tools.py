@@ -175,7 +175,9 @@ def _to_task(ctx: ToolContext, a: EmailRef) -> ToolResult:
     if any(t.source_ref == f"email:{row.id}" for t in existing):
         return ToolResult.fail("A task for this email already exists.")
     verb = "Reply to" if row.needs_reply else "Pay" if row.category == "bills" else "Action"
-    t = task_svc.create_task(ctx.session, title=f"{verb}: {row.subject}"[:300], notes=f"From {row.from_name} <{row.from_addr}>",
+    amounts = re.findall(r"\$\s?\d[\d,]*(?:\.\d{2})?", row.body_text or "")
+    note = f"From {row.from_name} <{row.from_addr}>" + (f" · amount mentioned: {amounts[0]}" if amounts else "")
+    t = task_svc.create_task(ctx.session, title=f"{verb}: {row.subject}"[:300], notes=note,
                              priority="urgent" if row.urgent else "high" if row.is_important else "medium",
                              due_date=row.deadline, source="email", source_ref=f"email:{row.id}")
     return ToolResult(True, f"Created task #{t.id} \"{t.title}\"" + (f" due {t.due_date:%d/%m}" if t.due_date else "") + ".",
@@ -238,6 +240,11 @@ def gmail_sync(session: Session, settings: Settings, params: dict) -> JobOutput:
         return JobOutput("Google not connected.", skipped=True)
     before = set(session.scalars(select(EmailMessage.id)))
     r = svc.sync(session, settings, days=3, max_messages=60)
+    from atlas.modules.mail.actions import auto_import_statements
+
+    for imp in auto_import_statements(session, settings):
+        notify(session, "finance", "Statement imported from email",
+               f"{imp['account']}: {imp['added']} transactions" + (" (reconciled)" if imp["reconciled"] else ""), link="/finance")
     fresh = list(session.scalars(select(EmailMessage).where(EmailMessage.id.not_in(before) if before else EmailMessage.id > 0,
                                                             EmailMessage.urgent.is_(True), EmailMessage.from_me.is_(False))))
     for e in fresh[:3]:

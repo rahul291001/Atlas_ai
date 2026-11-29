@@ -15,6 +15,7 @@ def _isolated_env(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
     os.environ["ATLAS_CREDS_DIR"] = str(data / "no-creds")
     os.environ["ATLAS_DATABASE_URL"] = f"sqlite:///{(data / 'test.db').as_posix()}"
     os.environ["ATLAS_WORKER_ENABLED"] = "false"
+    os.environ["ATLAS_VOICE_WARMUP"] = "false"
     os.environ["ATLAS_OLLAMA_URL"] = "http://127.0.0.1:1"  # never touch a real model in tests
     os.environ["ATLAS_ADZUNA_APP_ID"] = ""
     os.environ["ATLAS_ADZUNA_APP_KEY"] = ""

@@ -13,6 +13,8 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--reload", action="store_true")
     sub.add_parser("migrate", help="apply database migrations")
     sub.add_parser("backup", help="snapshot the database now")
+    rs = sub.add_parser("restore", help="decrypt an .atlasbak backup into data/restore/")
+    rs.add_argument("file")
     r = sub.add_parser("revision", help="autogenerate a migration (developers)")
     r.add_argument("message")
     args = parser.parse_args(argv)
@@ -41,6 +43,15 @@ def main(argv: list[str] | None = None) -> int:
 
         path = backup_database(settings)
         print(path or "nothing to back up")
+        return 0
+    if args.cmd == "restore":
+        import getpass
+        from pathlib import Path
+
+        from atlas.services import vault_backup
+
+        out = vault_backup.restore(settings, Path(args.file), getpass.getpass("Backup password: "))
+        print(f"Restored to {out}. To use it, stop ATLAS and copy atlas.db over data/atlas.db.")
         return 0
     if args.cmd == "revision":
         from atlas.migrate import revision

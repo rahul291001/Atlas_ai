@@ -61,3 +61,15 @@ def overdue_check(session: Session, settings: Settings, params: dict) -> JobOutp
         return JobOutput("No overdue tasks.", skipped=True)
     notify(session, "overdue", f"{len(overdue)} overdue task(s)", "; ".join(t.title for t in overdue[:4]), link="/tasks")
     return JobOutput(f"{len(overdue)} overdue.", {"task_ids": [t.id for t in overdue]})
+
+
+@job("weekly_self_check", "weekly:6:19:00", "Weekly health report: failures, connections, AI, backups, disk.")
+def weekly_self_check(session: Session, settings: Settings, params: dict) -> JobOutput:
+    from atlas.services.vault_backup import self_check
+
+    r = self_check(session, settings)
+    bad = [c for c in r["checks"] if not c["ok"]]
+    title = "ATLAS self-check: all systems healthy" if not bad else f"ATLAS self-check: {len(bad)} issue(s)"
+    body = "; ".join(f"{c['name']}: {c['detail']}" for c in (bad or r["checks"][:3]))
+    notify(session, "selfcheck", title, body, link="/settings")
+    return JobOutput(title, r)

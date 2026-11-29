@@ -107,3 +107,34 @@ def make_backup(session: Session = SessionDep, settings: Settings = SettingsDep)
         raise HTTPException(400, "database is not a local SQLite file")
     user_audit(session, "backup_database", "green", f"Backup {path.name}")
     return {"name": path.name}
+
+
+class EncryptedBackup(BaseModel):
+    password: str = Field(min_length=10, max_length=200)
+    folder: str | None = Field(default=None, max_length=500)
+
+
+@router.post("/backups/encrypted", status_code=201)
+def encrypted_backup(body: EncryptedBackup, session: Session = SessionDep, settings: Settings = SettingsDep):
+    from atlas.services import vault_backup
+
+    try:
+        path = vault_backup.create(settings, body.password, body.folder)
+    except vault_backup.BackupError as exc:
+        raise HTTPException(400, str(exc))
+    user_audit(session, "encrypted_backup", "green", f"Encrypted backup written to {path.parent}")
+    return {"file": str(path)}
+
+
+@router.get("/backups/encrypted")
+def encrypted_backups(settings: Settings = SettingsDep):
+    from atlas.services import vault_backup
+
+    return {"folder": str(vault_backup.default_folder(settings)), "items": vault_backup.list_encrypted(settings)}
+
+
+@router.get("/health/self-check")
+def self_check(session: Session = SessionDep, settings: Settings = SettingsDep):
+    from atlas.services import vault_backup
+
+    return vault_backup.self_check(session, settings)

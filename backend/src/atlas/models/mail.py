@@ -30,6 +30,7 @@ class EmailMessage(Base):
     references: Mapped[str] = mapped_column(Text, default="")
     attachments: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
     from_me: Mapped[bool] = mapped_column(Boolean, default=False)
+    headers: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     # analysis
     category: Mapped[str] = mapped_column(String(20), default="personal", index=True)
     importance: Mapped[float] = mapped_column(Float, default=0, index=True)

@@ -34,6 +34,9 @@ async def upload(file: UploadFile = File(...), session: Session = SessionDep, se
     user_audit(session, "import_statement", "green",
                f"Imported {r.added} transactions from {name} ({r.account}); {'reconciled' if r.reconciled else 'NOT reconciled'}",
                {"filename": name}, data_accessed=["statements"])
+    from atlas.modules.finance.budgets import check_alerts
+
+    check_alerts(session)
     return r.__dict__
 
 

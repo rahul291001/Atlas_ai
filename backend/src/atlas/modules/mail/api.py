@@ -23,9 +23,9 @@ def _err(exc: Exception) -> HTTPException:
 
 
 @router.post("/sync")
-def sync(days: int = 14, session: Session = SessionDep, settings: Settings = SettingsDep):
+def sync(days: int = 14, refresh: bool = False, session: Session = SessionDep, settings: Settings = SettingsDep):
     try:
-        r = svc.sync(session, settings, days=max(1, min(days, 60)))
+        r = svc.sync(session, settings, days=max(1, min(days, 60)), refresh_existing=refresh)
     except ERRORS as exc:
         raise _err(exc)
     user_audit(session, "gmail_sync", "green", f"Synced Gmail: {r['new']} new of {r['checked']}", data_accessed=["gmail"])
@@ -105,6 +105,7 @@ def draft(eid: int, body: DraftBody, session: Session = SessionDep, settings: Se
 class MsgPatch(BaseModel):
     status: str | None = None
     category: str | None = None
+    important: bool | None = None
 
 
 @router.patch("/messages/{eid}")
@@ -117,6 +118,10 @@ def patch(eid: int, body: MsgPatch, session: Session = SessionDep):
             raise HTTPException(400, "invalid status")
         r.status = body.status
         session.commit()
+    if body.important is not None:
+        svc.set_importance(session, r, body.important)
+        user_audit(session, "email_importance", "amber",
+                   f"{r.from_addr} marked {'important' if body.important else 'not important'} (learned)")
     if body.category:
         try:
             svc.recategorise(session, r, body.category)
@@ -201,3 +206,34 @@ def to_task(eid: int, session: Session = SessionDep, settings: Settings = Settin
     if o.status != "executed":
         raise HTTPException(400, o.summary)
     return o.to_dict()
+
+
+@router.post("/messages/{eid}/calendar")
+def to_calendar(eid: int, session: Session = SessionDep, settings: Settings = SettingsDep):
+    o = execute(ToolContext(session=session, settings=settings, actor="user"), "email_invite_to_calendar", {"email_id": eid})
+    if o.status != "executed":
+        raise HTTPException(400, o.summary)
+    return o.to_dict()
+
+
+@router.post("/messages/{eid}/job")
+def to_job(eid: int, session: Session = SessionDep, settings: Settings = SettingsDep):
+    o = execute(ToolContext(session=session, settings=settings, actor="user"), "email_job_to_career", {"email_id": eid})
+    if o.status != "executed":
+        raise HTTPException(400, o.summary)
+    return o.to_dict()
+
+
+@router.post("/messages/{eid}/attachments/{index}/import-statement")
+def import_statement(eid: int, index: int, session: Session = SessionDep, settings: Settings = SettingsDep):
+    from atlas.modules.mail.actions import import_statement as run
+
+    r = session.get(EmailMessage, eid)
+    if not r:
+        raise HTTPException(404, "email not found")
+    try:
+        out = run(session, settings, r, index)
+    except (ValueError, *ERRORS) as exc:
+        raise HTTPException(400, str(exc))
+    user_audit(session, "import_statement", "green", f"Imported statement from email: {out['account']}", data_accessed=["gmail", "statements"])
+    return out

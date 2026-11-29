@@ -49,6 +49,8 @@ def _sender_overrides(session: Session) -> dict[str, str]:
     for item in mem.list_memory(session, kind="correction"):
         if item.key.startswith("email_sender_"):
             out[item.key.removeprefix("email_sender_")] = item.value
+        elif item.key.startswith("email_importance_"):
+            out["!" + item.key.removeprefix("email_importance_")] = item.value
     return out
 
 
@@ -67,7 +69,8 @@ def upsert(session: Session, settings: Settings, p: gmail.ParsedMail, mine: list
                   message_id_header=p.message_id[:500], references=p.references, attachments=t.attachments,
                   from_me=p.from_addr in mine, importance=t.importance, is_important=t.is_important, urgent=t.urgent,
                   needs_reply=t.needs_reply and p.from_addr not in mine, deadline=t.deadline, reasons=t.reasons,
-                  injection_flags=t.injection_flags, synced_at=utcnow())
+                  injection_flags=t.injection_flags, headers=p.headers, synced_at=utcnow(),
+                  analysis_method="rules" if t.confidence == "high" else "rules-uncertain")
     if row is None:
         row = EmailMessage(gmail_id=p.gmail_id, category=t.category, **fields)
         session.add(row)
@@ -80,18 +83,29 @@ def upsert(session: Session, settings: Settings, p: gmail.ParsedMail, mine: list
     if override in analyse.CATEGORIES:
         row.category = override
         row.user_category = True
-        if override == "promotions":
+        if override in ("promotions", "notifications"):
             row.is_important = False
+            row.urgent = False
+    importance = overrides.get("!" + _key_for(p.from_addr))
+    if importance == "low":
+        row.is_important = False
+        row.urgent = False
+        row.importance = min(row.importance, 20.0)
+    elif importance == "high":
+        row.is_important = True
+        row.importance = max(row.importance, 70.0)
     return row
 
 
-def sync(session: Session, settings: Settings, days: int = 14, max_messages: int = 150) -> dict[str, Any]:
+def sync(session: Session, settings: Settings, days: int = 14, max_messages: int = 150,
+         refresh_existing: bool = False) -> dict[str, Any]:
     account = require_google(settings)
     mine = my_addresses(session, settings)
     domains = work_domains(session)
     overrides = _sender_overrides(session)
     ids = gmail.list_ids(settings, f"newer_than:{days}d -in:chats -in:spam -in:trash", max_messages)
-    known = set(session.scalars(select(EmailMessage.gmail_id).where(EmailMessage.gmail_id.in_(ids)))) if ids else set()
+    known = set() if refresh_existing else (
+        set(session.scalars(select(EmailMessage.gmail_id).where(EmailMessage.gmail_id.in_(ids)))) if ids else set())
     added = 0
     for gid in ids:
         if gid in known:
@@ -103,7 +117,59 @@ def sync(session: Session, settings: Settings, days: int = 14, max_messages: int
             session.commit()
     _resolve_replied(session, mine)
     session.commit()
-    return {"account": account, "checked": len(ids), "new": added}
+    reviewed = ai_review(session) if llm.llm_ready() else 0
+    return {"account": account, "checked": len(ids), "new": added, "ai_reviewed": reviewed}
+
+
+def ai_review(session: Session, limit: int = 20) -> int:
+    """Second opinion from the local model on emails the rules weren't sure about."""
+    rows = list(session.scalars(select(EmailMessage).where(EmailMessage.analysis_method == "rules-uncertain",
+                                                           EmailMessage.user_category.is_(False)).limit(limit)))
+    if not rows:
+        return 0
+    listing = "\n".join(f"{i + 1}. From: {r.from_name} <{r.from_addr}> | Subject: {r.subject[:120]} | {r.snippet[:160]}"
+                        for i, r in enumerate(rows))
+    system = ("Classify each email for its recipient. Categories: " + ", ".join(analyse.CATEGORIES) +
+              ". 'notifications' = automated account/service messages; 'promotions' = marketing. Mark important=true only "
+              "if a person would want to act on it. Respond JSON {\"items\": [{\"n\": int, \"category\": str, \"important\": bool}]}. "
+              + untrusted.UNTRUSTED_RULES)
+    try:
+        out = llm.complete_json(system, untrusted.wrap("email list", listing), max_tokens=1500)
+    except llm.LLMError:
+        return 0
+    n = 0
+    for it in (out.get("items", []) if isinstance(out, dict) else []):
+        try:
+            r = rows[int(it.get("n")) - 1]
+        except (TypeError, ValueError, IndexError):
+            continue
+        cat = it.get("category")
+        if cat in analyse.CATEGORIES:
+            r.category = cat
+            r.is_important = bool(it.get("important")) and cat not in ("promotions", "notifications")
+            if not r.is_important:
+                r.urgent = False
+            r.analysis_method = "llm"
+            n += 1
+    for r in rows:
+        if r.analysis_method == "rules-uncertain":
+            r.analysis_method = "rules"
+    session.commit()
+    return n
+
+
+def set_importance(session: Session, row: EmailMessage, important: bool) -> None:
+    """User feedback: remember this sender as important / not important."""
+    mem.remember(session, kind="correction", key=f"email_importance_{_key_for(row.from_addr)}",
+                 value="high" if important else "low", source="user")
+    for r in session.scalars(select(EmailMessage).where(EmailMessage.from_addr == row.from_addr)):
+        r.is_important = important
+        if not important:
+            r.urgent = False
+            r.importance = min(r.importance, 20.0)
+        else:
+            r.importance = max(r.importance, 70.0)
+    session.commit()
 
 
 def _resolve_replied(session: Session, mine: list[str]) -> None:

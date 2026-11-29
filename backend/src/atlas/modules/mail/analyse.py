@@ -13,10 +13,10 @@ from datetime import date, timedelta
 from atlas.core import untrusted
 from atlas.core.dates import parse_date
 
-CATEGORIES = ["recruiters", "work", "bills", "appointments", "personal", "promotions"]
+CATEGORIES = ["recruiters", "work", "bills", "appointments", "personal", "notifications", "promotions"]
 CATEGORY_LABELS = {
     "recruiters": "Recruiters & jobs", "work": "Work", "bills": "Bills & payments",
-    "appointments": "Appointments & deadlines", "personal": "Personal", "promotions": "Promotions & noise",
+    "appointments": "Appointments & deadlines", "personal": "Personal", "notifications": "Notifications", "promotions": "Promotions & noise",
 }
 
 RECRUITER_DOMAINS = re.compile(
@@ -45,6 +45,23 @@ REPLY_WORDS = re.compile(
     r"(\?\s*$|\?\s*\n|\b(please (reply|respond|confirm|let me know|advise|send)|let me know|can you|could you|"
     r"would you|are you (available|free)|what do you think|your thoughts|get back to me|awaiting your|"
     r"look forward to (hearing|your reply)|kindly (confirm|reply|provide))\b)", re.I | re.M)
+MARKETING_SUBDOMAIN = re.compile(r"^(email|e|em|mail|mailer|news|newsletter|marketing|campaigns?|customeremail|promo|"
+                                 r"offers?|deals|info|hello|engage|go|s|t|m|reply|comms|updates?)\.", re.I)
+SALES_PATTERNS = re.compile(
+    r"(\d{1,2}\s?% off|save up to|black friday|cyber monday|flash sale|clearance|offer ends|ends (soon|tonight|today)|"
+    r"limited[- ]time|try .{0,40} (for )?free|free trial|chance to win|win (big|a|an|up to)|prizes?|sweepstakes|giveaway|"
+    r"deals? (are|is) here|wishlist|don't miss|last chance|exclusive (deal|offer)|% discount|coupon|promo code|"
+    r"get career ready|you might be missing|recommended for you|new arrivals|shop now|book now and save)", re.I)
+TRANSACTIONAL = re.compile(
+    r"\b(receipt|tax invoice|invoice (no|number|#)|order (confirmed|#|number)|payment (received|failed|overdue|due)|"
+    r"we have not received payment|statement of accounts?|your statement|amount due|interview|your application|"
+    r"offer of employment|booking (confirmed|reference)|reservation confirmed|invitation:|verification code|"
+    r"one[- ]time (password|code))\b", re.I)
+NOTIFICATION_WORDS = re.compile(
+    r"\b(key has been (created|deleted)|activate your|verify your (email|account)|password (reset|changed)|"
+    r"sign[- ]?in (alert|attempt)|new (login|sign[- ]?in)|security alert|deposit alert|account update|"
+    r"has been (created|updated|deleted)|welcome to|your account|subscription (confirmed|renewed)|"
+    r"certificate|thank you for your .{0,20}order|review your experience|rate your)\b", re.I)
 AUTOMATED_SENDER = re.compile(r"(no-?reply|do-?not-?reply|notifications?@|mailer-daemon|bounce|newsletter|news@|"
                               r"info@|marketing|updates@|alerts?@|digest)", re.I)
 IMPORTANT_ATTACHMENT = re.compile(r"(invoice|statement|contract|agreement|offer|letter|resume|cv|payslip|"
@@ -62,6 +79,7 @@ class Triage:
     reasons: list[str] = field(default_factory=list)
     attachments: list[dict] = field(default_factory=list)
     injection_flags: list[str] = field(default_factory=list)
+    confidence: str = "high"
 
 
 def triage(*, from_addr: str, from_name: str, to: str, subject: str, body: str, labels: list[str],
@@ -74,21 +92,33 @@ def triage(*, from_addr: str, from_name: str, to: str, subject: str, body: str, 
     domain = from_addr.rsplit("@", 1)[-1] if "@" in from_addr else ""
     to_me = any(a and a in to.lower() for a in my_addresses)
 
+    # --- signals
+    marketing_domain = bool(MARKETING_SUBDOMAIN.search(domain))
+    bulk = "list-unsubscribe" in headers or headers.get("precedence", "").lower() in ("bulk", "list")
+    promo_text = bool(PROMO_WORDS.search(subject)) or bool(SALES_PATTERNS.search(text[:2500]))
+    transactional = bool(TRANSACTIONAL.search(subject)) or bool(TRANSACTIONAL.search(body[:1500]) and not promo_text)
+    marketing = (not transactional) and (
+        "CATEGORY_PROMOTIONS" in labels or "CATEGORY_SOCIAL" in labels or SALES_PATTERNS.search(subject) is not None
+        or (marketing_domain and (bulk or promo_text)) or (bulk and promo_text) or (automated and promo_text))
     # --- category
     if domain and any(domain.endswith(d) for d in work_domains if d):
         category = "work"
-    elif RECRUITER_DOMAINS.search(from_addr) or (RECRUITER_WORDS.search(text) and not PROMO_WORDS.search(subject)):
+    elif marketing:
+        category = "promotions"
+    elif NOTIFICATION_WORDS.search(subject) and automated or (NOTIFICATION_WORDS.search(subject) and not REPLY_WORDS.search(body[:1500])):
+        category = "notifications"
+    elif RECRUITER_DOMAINS.search(from_addr) or (RECRUITER_WORDS.search(text) and not (automated and marketing_domain)):
         category = "recruiters"
     elif BILL_WORDS.search(text):
         category = "bills"
     elif APPOINTMENT_WORDS.search(text) or any(a.get("mime") == "text/calendar" for a in attachments):
         category = "appointments"
-    elif "CATEGORY_PROMOTIONS" in labels or "CATEGORY_SOCIAL" in labels or (automated and PROMO_WORDS.search(text)):
-        category = "promotions"
-    elif "CATEGORY_UPDATES" in labels and automated:
-        category = "promotions" if PROMO_WORDS.search(text) else "appointments" if APPOINTMENT_WORDS.search(text) else "promotions"
+    elif automated:
+        category = "notifications"
     else:
         category = "personal"
+    confidence = "low" if (category == "personal" and automated) or (category == "recruiters" and not RECRUITER_DOMAINS.search(from_addr)
+                                                                       and automated) else "high"
 
     # --- deadline: look near deadline language first, then anywhere in the subject
     deadline = None
@@ -97,13 +127,15 @@ def triage(*, from_addr: str, from_name: str, to: str, subject: str, body: str, 
         if d and today - timedelta(days=1) <= d <= today + timedelta(days=120):
             deadline = d
             break
+    if category in ("promotions", "notifications"):
+        deadline = None  # "sale ends Friday" is not your deadline
     if deadline is None and category in ("bills", "appointments", "recruiters"):
         d, _ = parse_date(subject, today, date_order)
         if d and today <= d <= today + timedelta(days=120):
             deadline = d
 
-    urgent = bool(URGENT_WORDS.search(text)) and category != "promotions"
-    if deadline and (deadline - today).days <= 2:
+    urgent = bool(URGENT_WORDS.search(text)) and category not in ("promotions", "notifications") and (transactional or not automated)
+    if deadline and (deadline - today).days <= 2 and category not in ("promotions", "notifications"):
         urgent = True
         reasons.append(f"Deadline {deadline:%d/%m}")
     needs_reply = (not automated and category != "promotions" and bool(REPLY_WORDS.search(body[:4000]))
@@ -113,12 +145,13 @@ def triage(*, from_addr: str, from_name: str, to: str, subject: str, body: str, 
     atts = []
     for a in attachments:
         imp = bool(IMPORTANT_ATTACHMENT.search(a.get("filename", ""))) or a.get("mime") in ("text/calendar",)
-        atts.append({**{k: v for k, v in a.items() if k != "ics"}, "important": imp})
+        atts.append({**a, "important": imp})
         if imp:
             reasons.append(f"Attachment: {a.get('filename')}")
 
     # --- importance (0-100)
-    score = {"recruiters": 55, "work": 50, "bills": 50, "appointments": 45, "personal": 35, "promotions": 5}[category]
+    score = {"recruiters": 55, "work": 50, "bills": 50, "appointments": 45, "personal": 35, "notifications": 15,
+             "promotions": 5}[category]
     if needs_reply:
         score += 20
         reasons.append("Asks you something")
@@ -129,7 +162,7 @@ def triage(*, from_addr: str, from_name: str, to: str, subject: str, body: str, 
         score += 10
     if to_me and not automated:
         score += 5
-    if automated and category != "bills":
+    if automated and not (category == "bills" and transactional):
         score -= 15
     if "IMPORTANT" in labels:
         score += 5
@@ -137,8 +170,8 @@ def triage(*, from_addr: str, from_name: str, to: str, subject: str, body: str, 
     if category == "recruiters":
         reasons.insert(0, "Recruiter / job related")
     flags = untrusted.injection_signals(text)
-    return Triage(category, score, score >= 55 and category != "promotions", urgent, needs_reply, deadline,
-                  list(dict.fromkeys(reasons)), atts, flags)
+    return Triage(category, score, score >= 55 and category not in ("promotions", "notifications"), urgent, needs_reply,
+                  deadline, list(dict.fromkeys(reasons)), atts, flags, confidence)
 
 
 # --------------------------------------------------------------------------- reply checks
