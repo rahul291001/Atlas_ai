@@ -66,7 +66,7 @@ class Settings(BaseSettings):
 
     # Google
     google_client_secret_file: Path | None = None
-    google_redirect_port: int = 8765
+    google_redirect_port: int = 8790
 
     # Background worker
     worker_enabled: bool = True

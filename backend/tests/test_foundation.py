@@ -184,7 +184,7 @@ def test_external_content_drops_llm_to_read_only(session, settings, fake_llm):
     fake_llm.reply(tool_calls=[("read_fake_email", {})])
     fake_llm.reply(tool_calls=[("create_task", {"title": "Injected"})])
     fake_llm.reply("Done")
-    turn = engine.handle(session, settings, "check my email")
+    turn = engine.handle(session, settings, "have a look at that fake mailbox thing")
     refused = [s for s in turn.steps if s.get("phase") == "execute" and s["tool"] == "create_task"]
     assert refused and refused[0]["status"] == "refused"
     assert session.scalar(select(Task).where(Task.title == "Injected")) is None
