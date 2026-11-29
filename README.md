@@ -22,7 +22,7 @@ ATLAS is a Windows desktop app. Open **ATLAS** from the Start menu or the deskto
 
 ```powershell
 cd frontend; npm run build; cd ..\desktop; npm install; npm run dist
-.\dist\"ATLAS Setup 1.0.0.exe"
+& ".\dist\ATLAS Setup 1.0.0.exe"
 ```
 
 **One-time prerequisites:**
