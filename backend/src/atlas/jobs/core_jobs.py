@@ -41,3 +41,23 @@ def database_backup(session: Session, settings: Settings, params: dict) -> JobOu
 def memory_housekeeping(session: Session, settings: Settings, params: dict) -> JobOutput:
     n = purge_expired(session)
     return JobOutput(f"Removed {n} expired memory item(s).", {"removed": n}, skipped=n == 0)
+
+
+@job("morning_briefing", "daily:07:30", "Prepare the daily briefing and send it as a notification.")
+def morning_briefing(session: Session, settings: Settings, params: dict) -> JobOutput:
+    from atlas.services.briefing import build_briefing
+
+    b = build_briefing(session)
+    notify(session, "briefing", b["greeting"], b["headline"], link="/")
+    return JobOutput(b["headline"], {"sections": [s["key"] for s in b["sections"]]})
+
+
+@job("overdue_check", "daily:08:30", "Notify about overdue tasks each morning.")
+def overdue_check(session: Session, settings: Settings, params: dict) -> JobOutput:
+    from atlas.services.tasks import list_tasks
+
+    overdue = list_tasks(session, overdue=True)
+    if not overdue:
+        return JobOutput("No overdue tasks.", skipped=True)
+    notify(session, "overdue", f"{len(overdue)} overdue task(s)", "; ".join(t.title for t in overdue[:4]), link="/tasks")
+    return JobOutput(f"{len(overdue)} overdue.", {"task_ids": [t.id for t in overdue]})

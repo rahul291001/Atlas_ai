@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 import { AnimatePresence, motion } from 'motion/react'
 import {
-  AlertTriangle, CheckCheck, Clock, FileWarning, Inbox, Link2, Mail, MailCheck, Paperclip, RefreshCw, Reply, Save,
+  AlertTriangle, CheckCheck, Clock, FileWarning, Inbox, Link2, ListPlus, Mail, MailCheck, Paperclip, RefreshCw, Reply, Save,
   Send, ShieldAlert, Sparkles,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -145,6 +145,8 @@ function Detail({ id }: { id: number }) {
           <select className="input !w-auto !py-1.5 text-xs" value={e.category} onChange={async (ev) => { await patch.run({ category: ev.target.value }); toast('Category learned for this sender'); reload() }}>
             {CATS.map((c) => <option key={c} value={c} className="bg-abyss">{c}</option>)}
           </select>
+          <Button size="sm" variant="ghost" icon={<ListPlus className="h-3.5 w-3.5" />}
+            onClick={async () => { try { const o = await api.post<{ summary: string }>(`/api/email/messages/${id}/task`); toast(o.summary); invalidate() } catch (err) { toast((err as Error).message, 'error') } }}>Create task</Button>
           <Button size="sm" variant="ghost" icon={<CheckCheck className="h-3.5 w-3.5" />} onClick={async () => { await patch.run({ status: e.status === 'done' ? 'open' : 'done' }); invalidate() }}>{e.status === 'done' ? 'Reopen' : 'Done'}</Button>
         </div>
       </div>

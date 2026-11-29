@@ -193,3 +193,11 @@ def request_send(did: int, session: Session = SessionDep, settings: Settings = S
     ctx = ToolContext(session=session, settings=settings, actor="user", request=f"Send draft #{did}")
     o = execute(ctx, "send_email", {"draft_id": did})
     return o.to_dict()
+
+
+@router.post("/messages/{eid}/task", status_code=201)
+def to_task(eid: int, session: Session = SessionDep, settings: Settings = SettingsDep):
+    o = execute(ToolContext(session=session, settings=settings, actor="user"), "email_to_task", {"email_id": eid})
+    if o.status != "executed":
+        raise HTTPException(400, o.summary)
+    return o.to_dict()

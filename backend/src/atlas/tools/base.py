@@ -243,5 +243,14 @@ def decide(ctx: ToolContext, approval_id: int, approve: bool, edited_args: dict[
     approval.result = outcome.to_dict()
     approval.error = outcome.result.error if outcome.result else outcome.summary
     ctx.session.commit()
+    if outcome.status == "executed":
+        # Approved external/irreversible actions become part of ATLAS's event history.
+        from atlas.services.memory import MemoryError_, remember
+
+        try:
+            remember(ctx.session, kind="event", key=f"{approval.tool}_{approval.id}",
+                     value=f"{utcnow():%d/%m/%Y}: {outcome.summary}"[:2000], source="atlas")
+        except MemoryError_:
+            pass
     outcome.approval_id = approval.id
     return outcome

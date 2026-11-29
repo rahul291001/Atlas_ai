@@ -229,3 +229,21 @@ def test_google_not_connected_is_honest(client):
     assert r["connected"] is False
     r = client.post("/api/email/sync")
     assert r.status_code == 400 and "connect" in r.json()["detail"].lower()
+
+
+def test_email_to_task_and_event_memory(client, session, google):
+    from atlas.models import EmailMessage, MemoryItem, Task
+
+    client.post("/api/email/sync")
+    m = session.scalar(select(EmailMessage).where(EmailMessage.gmail_id == "m1"))
+    r = client.post(f"/api/email/messages/{m.id}/task")
+    assert r.status_code == 201
+    t = session.scalar(select(Task).where(Task.source_ref == f"email:{m.id}"))
+    assert t and t.title.endswith("Security Analyst role") and t.title.split(":")[0] in ("Reply to", "Action")
+    assert client.post(f"/api/email/messages/{m.id}/task").status_code == 400  # no duplicates
+    # an approved RED action is remembered as an event
+    r = client.post("/api/assistant/message", json={"text": "add team lunch to my calendar on friday at 1pm"}).json()
+    aid = [s for s in r["message"]["steps"] if s["phase"] == "execute"][0]["approval_id"]
+    client.post(f"/api/approvals/{aid}/decision", json={"approve": True})
+    session.expire_all()
+    assert session.scalar(select(MemoryItem).where(MemoryItem.kind == "event", MemoryItem.key.like("create_calendar_event_%")))

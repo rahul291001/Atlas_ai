@@ -165,6 +165,27 @@ register(Tool("send_email", "email", "Send an email draft. Always requires your 
               Level.RED, DraftRef, _send, describe=_describe_send, preview=_preview_send))
 
 
+def _to_task(ctx: ToolContext, a: EmailRef) -> ToolResult:
+    from atlas.services import tasks as task_svc
+
+    row = ctx.session.get(EmailMessage, a.email_id)
+    if row is None:
+        return ToolResult.fail("Email not found.")
+    existing = task_svc.find_tasks(ctx.session, row.subject[:60]) if row.subject else []
+    if any(t.source_ref == f"email:{row.id}" for t in existing):
+        return ToolResult.fail("A task for this email already exists.")
+    verb = "Reply to" if row.needs_reply else "Pay" if row.category == "bills" else "Action"
+    t = task_svc.create_task(ctx.session, title=f"{verb}: {row.subject}"[:300], notes=f"From {row.from_name} <{row.from_addr}>",
+                             priority="urgent" if row.urgent else "high" if row.is_important else "medium",
+                             due_date=row.deadline, source="email", source_ref=f"email:{row.id}")
+    return ToolResult(True, f"Created task #{t.id} \"{t.title}\"" + (f" due {t.due_date:%d/%m}" if t.due_date else "") + ".",
+                      data=[task_svc.task_to_dict(t)], kind="tasks", data_accessed=["gmail cache", "tasks"])
+
+
+register(Tool("email_to_task", "email", "Turn an email (e.g. a bill or deadline) into a task with its due date.",
+              Level.GREEN, EmailRef, _to_task))
+
+
 # ------------------------------------------------------------------ rules
 
 @rule(21, "email_briefing")
