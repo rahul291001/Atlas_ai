@@ -1,5 +1,6 @@
 # Starts ATLAS locally: checks the local AI, builds the UI if needed, runs the
 # backend on http://127.0.0.1:8000 and opens it in your browser.
+param([switch]$NoBrowser)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $backend = Join-Path $root 'backend'
@@ -38,12 +39,12 @@ try {
 $busy = Get-NetTCPConnection -LocalPort 8000 -State Listen -ErrorAction SilentlyContinue
 if ($busy) {
     Write-Host 'ATLAS already appears to be running on port 8000 - opening it.' -ForegroundColor Yellow
-    Start-Process 'http://127.0.0.1:8000'
+    if (-not $NoBrowser) { Start-Process 'http://127.0.0.1:8000' }
     exit 0
 }
 
 Write-Host 'Starting ATLAS on http://127.0.0.1:8000 (close this window to stop it)...' -ForegroundColor Cyan
-Start-Job -ScriptBlock { Start-Sleep -Seconds 4; Start-Process 'http://127.0.0.1:8000' } | Out-Null
+if (-not $NoBrowser) { Start-Job -ScriptBlock { Start-Sleep -Seconds 4; Start-Process 'http://127.0.0.1:8000' } | Out-Null }
 Push-Location $backend
 & $python -m atlas serve
 Pop-Location
