@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 import { AnimatePresence, motion } from 'motion/react'
 import {
-  AlertTriangle, CheckCheck, Clock, FileWarning, Inbox, Link2, ListPlus, Mail, MailCheck, Paperclip, RefreshCw, Reply, Save,
+  AlertTriangle, Briefcase, CalendarPlus, CheckCheck, Clock, FileWarning, Inbox, Link2, ListPlus, Mail, MailCheck, Paperclip, RefreshCw, Reply, Save, Star,
   Send, ShieldAlert, Sparkles,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -22,7 +22,7 @@ export interface EmailItem {
 }
 export interface Draft { id: number; email_id: number; to: string; cc: string; subject: string; body: string; status: string; checks: { issues: string[]; ok: boolean }; model: string; created_at: string }
 
-const CATS = ['recruiters', 'work', 'bills', 'appointments', 'personal', 'promotions'] as const
+const CATS = ['recruiters', 'work', 'bills', 'appointments', 'personal', 'notifications', 'promotions'] as const
 
 export function EmailPage() {
   const { data: g } = useApi<{ connected: boolean; client_configured: boolean; account?: string; detail: string; login: { status: string; error: string | null } }>('/api/google/status', { poll: 5000 })
@@ -93,7 +93,7 @@ export function EmailPage() {
 }
 
 function catTone(c: string) {
-  return ({ recruiters: 'violet', work: 'cyan', bills: 'warn', appointments: 'go', personal: 'default', promotions: 'mute' } as const)[c as 'work'] ?? 'default'
+  return ({ recruiters: 'violet', work: 'cyan', bills: 'warn', appointments: 'go', personal: 'default', notifications: 'mute', promotions: 'mute' } as const)[c as 'work'] ?? 'default'
 }
 
 function Chip({ active, children, onClick }: { active: boolean; children: React.ReactNode; onClick: () => void }) {
@@ -145,6 +145,15 @@ function Detail({ id }: { id: number }) {
           <select className="input !w-auto !py-1.5 text-xs" value={e.category} onChange={async (ev) => { await patch.run({ category: ev.target.value }); toast('Category learned for this sender'); reload() }}>
             {CATS.map((c) => <option key={c} value={c} className="bg-abyss">{c}</option>)}
           </select>
+          <Button size="sm" variant="ghost" icon={<Star className={clsx('h-3.5 w-3.5', e.is_important && 'fill-current text-warn')} />}
+            onClick={async () => { await patch.run({ important: !e.is_important } as never); toast(e.is_important ? 'Got it — this sender is not important' : 'Marked important — ATLAS will remember this sender'); reload() }}>
+            {e.is_important ? 'Not important' : 'Important'}</Button>
+          {(e.category === 'appointments' || e.attachments.some((a) => a.mime === 'text/calendar') || /^(updated )?invitation:/i.test(e.subject)) && (
+            <Button size="sm" variant="ghost" icon={<CalendarPlus className="h-3.5 w-3.5" />}
+              onClick={async () => { try { const o = await api.post<{ summary: string }>(`/api/email/messages/${id}/calendar`); toast(o.summary) } catch (err) { toast((err as Error).message, 'error') } }}>Add to calendar</Button>)}
+          {e.category === 'recruiters' && (
+            <Button size="sm" variant="ghost" icon={<Briefcase className="h-3.5 w-3.5" />}
+              onClick={async () => { try { const o = await api.post<{ summary: string }>(`/api/email/messages/${id}/job`); toast(o.summary) } catch (err) { toast((err as Error).message, 'error') } }}>Score this job</Button>)}
           <Button size="sm" variant="ghost" icon={<ListPlus className="h-3.5 w-3.5" />}
             onClick={async () => { try { const o = await api.post<{ summary: string }>(`/api/email/messages/${id}/task`); toast(o.summary); invalidate() } catch (err) { toast((err as Error).message, 'error') } }}>Create task</Button>
           <Button size="sm" variant="ghost" icon={<CheckCheck className="h-3.5 w-3.5" />} onClick={async () => { await patch.run({ status: e.status === 'done' ? 'open' : 'done' }); invalidate() }}>{e.status === 'done' ? 'Reopen' : 'Done'}</Button>
@@ -164,7 +173,10 @@ function Detail({ id }: { id: number }) {
       {e.attachments.length > 0 && (
         <div className="flex flex-wrap gap-2">{e.attachments.map((a, i) => (
           <span key={i} className={clsx('flex items-center gap-1.5 rounded-lg border px-2 py-1 text-xs', a.important ? 'border-violet/40 bg-violet/10 text-violet' : 'border-line text-mute')}>
-            {a.important ? <FileWarning className="h-3.5 w-3.5" /> : <Paperclip className="h-3.5 w-3.5" />}{a.filename}</span>))}</div>
+            {a.important ? <FileWarning className="h-3.5 w-3.5" /> : <Paperclip className="h-3.5 w-3.5" />}{a.filename}
+            {/\.(pdf|csv)$/i.test(a.filename) && /statement/i.test(a.filename) && (
+              <button className="ml-1 text-cyan hover:underline" onClick={async () => { try { const r = await api.post<{ account: string; added: number }>(`/api/email/messages/${id}/attachments/${i}/import-statement`); toast(`Imported ${r.added} transactions (${r.account})`) } catch (err) { toast((err as Error).message, 'error') } }}>import to Finance</button>)}
+          </span>))}</div>
       )}
       <div className="rounded-2xl border border-cyan/20 bg-cyan/[0.04] p-4">
         <div className="mb-2 flex items-center justify-between"><span className="label flex items-center gap-2"><Sparkles className="h-3.5 w-3.5 text-cyan" />AI summary</span>

@@ -10,15 +10,16 @@ import { useAction, useApi } from '../lib/hooks'
 import { fmtDateTime, titleCase } from '../lib/format'
 import type { MemoryItem, Status } from '../lib/types'
 import { ConnectGoogle } from './Email'
+import { HealthAndBackups, VoiceSettings } from './SettingsExtra'
 
 export function SettingsPage() {
-  const [tab, setTab] = useState<'integrations' | 'memory' | 'permissions' | 'data'>('integrations')
+  const [tab, setTab] = useState<'integrations' | 'voice' | 'memory' | 'permissions' | 'data'>('integrations')
   return (
     <Page>
       <PageHeader eyebrow="Control" title={<>System <span className="text-gradient">settings</span></>}
         subtitle="Connections, the local AI model, what ATLAS remembers, what it is allowed to do, and your data."
-        actions={<Tabs id="set" value={tab} onChange={setTab} tabs={[{ value: 'integrations', label: 'Integrations & AI' }, { value: 'memory', label: 'Memory' }, { value: 'permissions', label: 'Permissions' }, { value: 'data', label: 'Data & backups' }]} />} />
-      {tab === 'integrations' ? <Integrations /> : tab === 'memory' ? <Memory /> : tab === 'permissions' ? <Permissions /> : <DataTab />}
+        actions={<Tabs id="set" value={tab} onChange={setTab} tabs={[{ value: 'integrations', label: 'Integrations & AI' }, { value: 'voice', label: 'Voice' }, { value: 'memory', label: 'Memory' }, { value: 'permissions', label: 'Permissions' }, { value: 'data', label: 'Data & backups' }]} />} />
+      {tab === 'integrations' ? <Integrations /> : tab === 'voice' ? <VoiceSettings /> : tab === 'memory' ? <Memory /> : tab === 'permissions' ? <Permissions /> : <DataTab />}
     </Page>
   )
 }
@@ -171,6 +172,10 @@ function Permissions() {
 }
 
 function DataTab() {
+  return <div className="space-y-5"><HealthAndBackups /><LocalData /></div>
+}
+
+function LocalData() {
   const { data: backups } = useApi<{ name: string; size: number; created: string }[]>('/api/backups')
   const make = useAction(() => api.post<{ name: string }>('/api/backups'))
   return (

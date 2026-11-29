@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import html
 import re
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -85,7 +86,7 @@ def parse_message(m: dict[str, Any]) -> ParsedMail:
         to=", ".join(a for _n, a in getaddresses([headers.get("to", "")]) if a),
         cc=", ".join(a for _n, a in getaddresses([headers.get("cc", "")]) if a),
         subject=headers.get("subject", "(no subject)")[:500], date=datetime.fromtimestamp(ts, UTC).replace(tzinfo=None),
-        snippet=m.get("snippet", ""), body=_clean_body(body)[:50000], labels=m.get("labelIds", []),
+        snippet=html.unescape(m.get("snippet", "")), body=_clean_body(body)[:50000], labels=m.get("labelIds", []),
         message_id=headers.get("message-id", ""), references=headers.get("references", ""), attachments=atts,
         headers={k: headers[k] for k in ("list-unsubscribe", "precedence", "auto-submitted", "reply-to") if k in headers},
     )

@@ -143,6 +143,7 @@ def evaluate(opp: dict[str, Any], my_skills: list[str], target_rate: float, rate
 IDEA_TEMPLATES = [
     {
         "key": "m365_security_review",
+        "problem": "Most small businesses run Microsoft 365 with default or half-finished security settings (MFA gaps, no Conditional Access, risky sign-ins unwatched) and have no one who can tell them what is actually wrong.",
         "title": "Microsoft 365 / Entra ID security health checks for small businesses",
         "needs": {"Microsoft Entra ID", "Conditional Access", "MFA", "Microsoft 365"},
         "demand_query": "microsoft 365 security",
@@ -159,6 +160,7 @@ IDEA_TEMPLATES = [
     },
     {
         "key": "security_automation",
+        "problem": "IT teams lose hours every week to manual reports and repetitive admin (user audits, MFA coverage, licence clean-up) that a reliable script could do in minutes.",
         "title": "PowerShell / Python security & admin automation for IT teams",
         "needs": {"PowerShell", "Python", "Microsoft Graph"},
         "demand_query": "powershell automation",
@@ -171,6 +173,7 @@ IDEA_TEMPLATES = [
     },
     {
         "key": "ai_automation",
+        "problem": "Small businesses drown in repetitive reading and typing - emails, invoices, documents - but don't know how to apply AI safely to their own data.",
         "title": "LLM / AI workflow automation for small businesses",
         "needs": {"LLM / generative AI", "Python", "REST APIs"},
         "demand_query": "ai automation",
@@ -183,6 +186,7 @@ IDEA_TEMPLATES = [
     },
     {
         "key": "fullstack_mvp",
+        "problem": "Founders and small teams need a working prototype or internal tool quickly, without hiring a full development team.",
         "title": "Small web apps and MVPs (React / Node.js)",
         "needs": {"React", "Node.js", "REST APIs"},
         "demand_query": "react node",
@@ -195,6 +199,7 @@ IDEA_TEMPLATES = [
     },
     {
         "key": "data_dashboards",
+        "problem": "Small businesses have data in spreadsheets they can't make sense of, so decisions are made on gut feel.",
         "title": "Data cleanup and dashboards (Python, SQL, Power BI)",
         "needs": {"Power BI / Tableau", "SQL", "Pandas / data analysis"},
         "demand_query": "power bi dashboard",
@@ -230,7 +235,7 @@ def ideas(my_skills: list[str], demand: dict[str, dict], target_rate: float) -> 
         launch = 1 - min(1.0, t["setup_costs"] / 2000) * 0.5 - (0.3 if t["hours"][1] > 40 else 0)
         score = round(40 * fit + 25 * min(1.0, eff_rate / target_rate) + 25 * demand_pts + 10 * launch, 1)
         out.append({
-            "key": t["key"], "title": t["title"], "target_customers": t["customers"],
+            "key": t["key"], "title": t["title"], "target_customers": t["customers"], "problem": t.get("problem", ""),
             "skills_used": sorted(overlap), "skills_to_add": sorted(t["needs"] - mine),
             "pricing_aud": {"min": t["price"][0], "max": t["price"][1]},
             "hours_per_job": {"min": t["hours"][0], "max": t["hours"][1]},

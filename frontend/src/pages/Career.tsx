@@ -14,6 +14,7 @@ import { useAction, useApi } from '../lib/hooks'
 import { fmtDate, fmtDateTime, timeAgo, titleCase } from '../lib/format'
 import type { Status } from '../lib/types'
 import { ScoreRing } from './Overview'
+import { InterviewTab, MarketTab } from './CareerGrowth'
 
 export interface Analysis {
   score: number
@@ -29,7 +30,7 @@ export interface JobItem {
 interface Doc { id: number; job_id: number; kind: string; title: string; content: string; changes: { what: string; why: string }[]; verification: Record<string, unknown>; model: string; created_at: string }
 interface App { id: number; job_id: number; status: string; applied_on: string | null; follow_up_on: string | null; follow_up_due: boolean; notes: string; history: { at: string; status: string }[]; job: JobItem }
 
-type Tab = 'matches' | 'applications' | 'resume' | 'documents'
+type Tab = 'matches' | 'applications' | 'resume' | 'documents' | 'market' | 'interview'
 
 export function CareerPage() {
   const [tab, setTab] = useState<Tab>('matches')
@@ -42,6 +43,7 @@ export function CareerPage() {
         subtitle="Jobs from permitted sources, scored against your real resume. Tailored documents never invent experience."
         actions={<Tabs id="career" value={tab} onChange={setTab} tabs={[
           { value: 'matches', label: 'Matches' }, { value: 'applications', label: 'Applications', count: apps?.length },
+          { value: 'market', label: 'Market & skills' }, { value: 'interview', label: 'Mock interview' },
           { value: 'documents', label: 'Documents' }, { value: 'resume', label: 'Resume & preferences' },
         ]} />} />
       {resume === null && tab !== 'resume' ? (
@@ -49,6 +51,7 @@ export function CareerPage() {
           <Button className="mt-3" variant="primary" onClick={() => setTab('resume')}>Upload resume</Button>
         </Empty></Panel>
       ) : tab === 'matches' ? <Matches onOpen={setOpen} /> : tab === 'applications' ? <Pipeline apps={apps ?? []} onOpen={setOpen} />
+        : tab === 'market' ? <MarketTab /> : tab === 'interview' ? <InterviewTab />
         : tab === 'documents' ? <Documents onOpen={setOpen} /> : <ResumeTab />}
       <JobModal id={open} onClose={() => setOpen(null)} />
     </Page>

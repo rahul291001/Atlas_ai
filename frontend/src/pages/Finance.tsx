@@ -38,7 +38,7 @@ interface Txn { id: number; date: string; description: string; merchant: string;
 interface Import { id: number; filename: string; account: string; period_start: string; period_end: string; txn_count: number; duplicates_skipped: number; reconciled: boolean; reconcile_note: string; imported_at: string }
 
 export function FinancePage() {
-  const [tab, setTab] = useState<'overview' | 'transactions' | 'report' | 'imports'>('overview')
+  const [tab, setTab] = useState<'overview' | 'budgets' | 'transactions' | 'report' | 'imports'>('overview')
   const { data: s, reload } = useApi<FinanceSummary>('/api/finance/summary')
   const { data: imports } = useApi<Import[]>('/api/finance/imports')
   const [uploading, setUploading] = useState(false)
@@ -63,7 +63,7 @@ export function FinancePage() {
       <PageHeader eyebrow="Module C · Finance" title={<>Money, <span className="text-gradient">decoded</span></>}
         subtitle="Statements are parsed locally and reconciled to the cent against the bank's own totals. ATLAS never moves money."
         actions={<Tabs id="fin" value={tab} onChange={setTab} tabs={[
-          { value: 'overview', label: 'Overview' }, { value: 'transactions', label: 'Transactions' },
+          { value: 'overview', label: 'Overview' }, { value: 'budgets', label: 'Budgets' }, { value: 'transactions', label: 'Transactions' },
           { value: 'report', label: 'Monthly report' }, { value: 'imports', label: 'Statements', count: imports?.length },
         ]} />} />
 
@@ -76,7 +76,7 @@ export function FinancePage() {
             <Dropzone accept=".pdf,.csv" multiple busy={uploading} onFile={upload} title="Drop statements here or click to choose" hint="PDF or CSV · max 15 MB" />
           </div>
         </Panel>
-      ) : tab === 'overview' && s ? <Overview s={s} /> : tab === 'transactions' ? <Transactions />
+      ) : tab === 'overview' && s ? <Overview s={s} /> : tab === 'budgets' ? <Budgets /> : tab === 'transactions' ? <Transactions />
         : tab === 'report' && s ? <Report s={s} /> : (
           <Imports imports={imports ?? []} uploading={uploading} upload={upload} />
         )}
@@ -366,6 +366,68 @@ function Imports({ imports, uploading, upload }: { imports: Import[]; uploading:
           </div>
         ) : <Empty title="No statements imported" />}
       </Panel>
+    </div>
+  )
+}
+
+interface BudgetStatus {
+  month: string; is_current_month: boolean; days_elapsed: number; days_in_month: number; total_limit: number; total_spent: number
+  budgets: { id: number; category: string; limit: number; spent: number; remaining: number; pct: number; projected: number; hard_limit: boolean; state: string }[]
+  suggestions: { category: string; average: number; suggested: number }[]
+}
+
+export function Budgets() {
+  const { data: s, reload } = useApi<BudgetStatus>('/api/finance/budgets')
+  const { data: cats } = useApi<string[]>('/api/finance/categories')
+  const [form, setForm] = useState({ category: 'Dining & Takeaway', monthly_limit: '', hard_limit: false })
+  const put = useAction((body: object) => api.put('/api/finance/budgets', body))
+  const del = useAction((id: number) => api.del(`/api/finance/budgets/${id}`))
+  if (!s) return null
+  return (
+    <div className="grid gap-5 xl:grid-cols-[1fr_380px]">
+      <Panel title={`Budgets · ${s.month}${s.is_current_month ? '' : ' (latest data)'}`} icon={<PiggyBank className="h-4 w-4" />}>
+        {s.budgets.length ? (
+          <div className="space-y-4">
+            {s.budgets.map((b) => (
+              <div key={b.id} className="group">
+                <div className="mb-1 flex items-center justify-between text-sm">
+                  <span className="flex items-center gap-2 text-ink">{b.category}{b.hard_limit && <Badge tone="violet">check-in</Badge>}</span>
+                  <span className="tabular-nums text-mute">{fmtMoney(b.spent, true)} / {fmtMoney(b.limit, true)}
+                    <button className="ml-2 opacity-0 transition-opacity group-hover:opacity-100 hover:text-stop" onClick={async () => { await del.run(b.id); reload() }}><Trash2 className="inline h-3.5 w-3.5" /></button></span>
+                </div>
+                <div className="relative h-2.5 overflow-hidden rounded-full bg-white/5">
+                  <motion.div className={clsx('h-full rounded-full', b.state === 'over' ? 'bg-stop' : b.state === 'warning' ? 'bg-warn' : 'bg-gradient-to-r from-cyan to-violet')}
+                    initial={{ width: 0 }} animate={{ width: `${Math.min(100, b.pct * 100)}%` }} transition={{ duration: 0.9 }} />
+                  {b.projected > b.spent && <div className="absolute top-0 h-full w-0.5 bg-white/40" style={{ left: `${Math.min(99, (b.projected / b.limit) * 100)}%` }} title="projected" />}
+                </div>
+                <div className="mt-1 text-[11px] text-faint">{b.state === 'over' ? `Over by ${fmtMoney(-b.remaining, true)}` : `${fmtMoney(b.remaining, true)} left`} · projected {fmtMoney(b.projected, true)} by month end</div>
+              </div>
+            ))}
+          </div>
+        ) : <Empty title="No budgets yet">Use the suggestions — they're based on your real average spending.</Empty>}
+      </Panel>
+      <div className="space-y-5">
+        <Panel title="Set a budget">
+          <div className="space-y-2">
+            <select className="input" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>{cats?.filter((c) => !['Income', 'Salary', 'Transfers', 'Refunds'].includes(c)).map((c) => <option key={c} className="bg-abyss">{c}</option>)}</select>
+            <input className="input" placeholder="Monthly limit $" value={form.monthly_limit} onChange={(e) => setForm({ ...form, monthly_limit: e.target.value })} />
+            <label className="flex items-start gap-2 text-xs text-mute"><input type="checkbox" checked={form.hard_limit} onChange={(e) => setForm({ ...form, hard_limit: e.target.checked })} className="mt-0.5" />
+              Check in with me when I cross it (ATLAS notifies and speaks up) — useful for gambling or impulse spending.</label>
+            <Button variant="primary" disabled={!Number(form.monthly_limit)} busy={put.busy} onClick={async () => { await put.run({ ...form, monthly_limit: Number(form.monthly_limit) }); setForm({ ...form, monthly_limit: '' }); reload() }}>Save budget</Button>
+          </div>
+        </Panel>
+        {s.suggestions.length > 0 && (
+          <Panel title="Suggested from your history">
+            {s.suggestions.map((g) => (
+              <div key={g.category} className="flex items-center justify-between py-1 text-sm">
+                <span className="text-ink">{g.category}</span>
+                <span className="text-xs text-faint">avg {fmtMoney(g.average, true)}</span>
+                <button className="text-xs text-cyan hover:underline" onClick={async () => { await put.run({ category: g.category, monthly_limit: g.suggested, hard_limit: g.category === 'Gambling' }); reload() }}>use {fmtMoney(g.suggested, true)}</button>
+              </div>
+            ))}
+          </Panel>
+        )}
+      </div>
     </div>
   )
 }

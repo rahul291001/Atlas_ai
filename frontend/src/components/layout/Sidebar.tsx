@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 import { motion } from 'motion/react'
 import {
-  Bot, Briefcase, CalendarCheck2, History, LayoutDashboard, Lightbulb, Mail, Settings, Wallet,
+  BookOpen, Bot, Briefcase, CalendarCheck2, History, LayoutDashboard, Lightbulb, Mail, Radar, Rocket, Settings, Target, Wallet,
 } from 'lucide-react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { LogoMark } from '../fx/CoreOrb'
@@ -10,12 +10,16 @@ import type { Status } from '../../lib/types'
 
 export const NAV = [
   { to: '/', label: 'Overview', icon: LayoutDashboard },
+  { to: '/mission', label: 'Mission Briefing', icon: Radar },
   { to: '/assistant', label: 'AI Assistant', icon: Bot },
   { to: '/email', label: 'Email Manager', icon: Mail },
   { to: '/career', label: 'Career', icon: Briefcase },
   { to: '/finance', label: 'Finance', icon: Wallet },
   { to: '/income', label: 'Income Opportunities', icon: Lightbulb },
+  { to: '/ventures', label: 'Venture Studio', icon: Rocket },
   { to: '/tasks', label: 'Tasks & Calendar', icon: CalendarCheck2 },
+  { to: '/goals', label: 'Goals & Habits', icon: Target },
+  { to: '/vault', label: 'Knowledge Vault', icon: BookOpen },
   { to: '/automation', label: 'Automation History', icon: History },
   { to: '/settings', label: 'Settings', icon: Settings },
 ]

@@ -129,9 +129,10 @@ def speakable(text: str, limit: int = 1500) -> str:
     t = re.sub(r"[*_`#>|]+", " ", t)
     t = _EMOJI.sub(" ", t)
     t = t.replace("⏸", "").replace("✗", "Problem:").replace("⚠", "Note:").replace("→", " to ").replace("–", " to ")
-    t = re.sub(r"\$(\d[\d,]*)\.(\d{2})\b", lambda m: f"{m.group(1)} dollars" + (f" {int(m.group(2))}" if m.group(2) != "00" else ""), t)
+    t = re.sub(r"\$(\d[\d,]*)\.(\d{2})\b", _spoken_money, t)
     t = re.sub(r"\$(\d[\d,]*)", r"\1 dollars", t)
     t = re.sub(r"(\d)%", r"\1 percent", t)
+    t = re.sub(r"\b(20\d\d)-(\d\d)-(\d\d)\b", lambda m: _spoken_date(m.group(0)), t)
     t = re.sub(r"\bAUD\b", "Australian dollars", t)
     t = re.sub(r"\s*\n\s*[-•]\s*", ". ", t)
     t = re.sub(r"\s+", " ", t).strip()
@@ -139,6 +140,25 @@ def speakable(text: str, limit: int = 1500) -> str:
         cut = t[:limit]
         t = cut[: cut.rfind(". ") + 1] or cut
     return t
+
+
+def _spoken_money(m: re.Match) -> str:
+    """$1,334.06 -> '1,334 dollars'; $4.50 -> '4 dollars 50'. Exact cents only matter for small sums."""
+    whole = int(m.group(1).replace(",", ""))
+    cents = int(m.group(2))
+    if whole >= 20:
+        return f"{round(whole + cents / 100):,} dollars"
+    return f"{whole} dollars" + (f" {cents}" if cents else "")
+
+
+def _spoken_date(iso: str) -> str:
+    from datetime import date
+
+    try:
+        d = date.fromisoformat(iso)
+    except ValueError:
+        return iso
+    return f"{d.day} {d:%B}"
 
 
 def voices_dir() -> Path:

@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 import { AnimatePresence, motion } from 'motion/react'
 import {
-  ArrowUp, Bot, Brain, CheckCircle2, ChevronDown, CircleDashed, Cpu, ListChecks, MessageSquarePlus,
+  ArrowUp, Bot, Brain, CheckCircle2, ChevronDown, CircleDashed, Cpu, ListChecks, MessageSquarePlus, Mic,
   PauseCircle, Trash2, User, XCircle, Zap,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -16,6 +16,7 @@ import { api } from '../lib/api'
 import { invalidate, useApi } from '../lib/hooks'
 import { timeAgo, titleCase } from '../lib/format'
 import type { ChatMessage, Status, Step } from '../lib/types'
+import { openVoice } from '../lib/voice'
 
 interface Conv { id: number; title: string; updated_at: string }
 
@@ -155,6 +156,10 @@ export function AssistantPage() {
                   placeholder="Give ATLAS an instruction…  (Enter to send, Shift+Enter for a new line)"
                   className="max-h-48 min-h-[52px] w-full resize-none rounded-2xl border border-line-strong bg-black/40 px-4 py-3.5 text-sm text-ink outline-none placeholder:text-faint" />
               </div>
+              <motion.button whileTap={{ scale: 0.9 }} whileHover={{ scale: 1.05 }} onClick={() => openVoice()} title="Talk (Ctrl+Shift+Space)"
+                className="grid h-[52px] w-[52px] shrink-0 place-items-center rounded-2xl border border-cyan/30 bg-cyan/10 text-cyan hover:shadow-[0_0_24px_-6px_rgb(34_211_238)]">
+                <Mic className="h-5 w-5" />
+              </motion.button>
               <motion.button whileTap={{ scale: 0.9 }} whileHover={{ scale: 1.05 }} onClick={() => send()} disabled={!text.trim() || thinking}
                 className="grid h-[52px] w-[52px] shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-cyan to-violet text-void shadow-[0_0_30px_-6px_rgb(34_211_238/0.8)] disabled:opacity-40">
                 <ArrowUp className="h-5 w-5" />

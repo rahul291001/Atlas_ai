@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 import { motion } from 'motion/react'
 import {
-  Activity, ArrowRight, Briefcase, CalendarClock, Inbox, Mail, ShieldAlert, Sparkles, Wallet, Workflow,
+  Activity, ArrowRight, Briefcase, CalendarClock, Inbox, Mail, Mic, Radar, ShieldAlert, Sparkles, Wallet, Workflow,
 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -12,6 +12,7 @@ import { Badge, Empty, LevelBadge, Panel, Skeleton } from '../components/ui'
 import { useApi } from '../lib/hooks'
 import { fmtDay, fmtMoney, timeAgo, timeUntil, titleCase } from '../lib/format'
 import type { Approval, BriefingSection, Job, Overview, Status } from '../lib/types'
+import { openVoice } from '../lib/voice'
 
 export function OverviewPage() {
   const nav = useNavigate()
@@ -48,6 +49,12 @@ export function OverviewPage() {
               <div className="space-y-3"><Skeleton className="h-12 w-96" /><Skeleton className="h-6 w-[32rem]" /></div>
             )}
             <div className="mt-5 flex flex-wrap gap-2">
+              <button onClick={() => openVoice()} className="flex items-center gap-2 rounded-full bg-gradient-to-r from-cyan to-violet px-4 py-1.5 text-xs font-semibold text-void shadow-[0_0_24px_-6px_rgb(34_211_238)]">
+                <Mic className="h-3.5 w-3.5" />Talk to ATLAS
+              </button>
+              <button onClick={() => nav('/mission?autoplay=1')} className="flex items-center gap-2 rounded-full border border-cyan/40 bg-cyan/10 px-3.5 py-1.5 text-xs text-ink hover:border-cyan">
+                <Radar className="h-3.5 w-3.5 text-cyan" />Play mission briefing
+              </button>
               {['Prepare my priorities for tomorrow', 'Summarise important emails', 'Find five suitable cybersecurity jobs'].map((p) => (
                 <button key={p} onClick={() => nav('/assistant', { state: { prompt: p } })}
                   className="group flex items-center gap-2 rounded-full border border-line bg-white/[0.03] px-3.5 py-1.5 text-xs text-mute transition-all hover:border-cyan/40 hover:text-ink">

@@ -93,7 +93,7 @@ def canvas_for(v: Venture, ev: dict[str, Any]) -> dict[str, Any]:
     skills = ", ".join(ev.get("skills_used", [])) or "your existing skills"
     price = ev.get("pricing_aud")
     return {
-        "problem": v.description or "What painful, expensive or risky problem do customers have?",
+        "problem": ev.get("problem") or v.description or "What painful, expensive or risky problem do customers have?",
         "customer_segments": v.target_customers or "Who exactly has this problem and can pay?",
         "unique_value": f"A fixed-price, plain-English service built on {skills}.",
         "solution": "; ".join(p["name"] + f" (${p['price']:,})" for p in v.offer) if v.offer else "Your packaged offer.",
@@ -135,12 +135,22 @@ def price_plan(*, target_monthly: float, hours_per_week: float, utilisation: flo
 # ------------------------------------------------------------------ names & domains
 
 def domain_status(domain: str) -> str:
-    try:
-        r = httpx.get(f"https://rdap.org/domain/{domain}", follow_redirects=True, timeout=10,
-                      headers={"User-Agent": "ATLAS-personal-assistant/0.1"})
-    except httpx.HTTPError:
-        return "unknown"
-    return "taken" if r.status_code == 200 else "available" if r.status_code == 404 else "unknown"
+    """RDAP lookup: 200 = registered, 404 = not registered. Paced and retried (public RDAP servers rate-limit)."""
+    import time
+
+    for attempt in range(4):
+        try:
+            r = httpx.get(f"https://rdap.org/domain/{domain}", follow_redirects=True, timeout=10,
+                          headers={"User-Agent": "ATLAS-personal-assistant/0.1"})
+        except httpx.HTTPError:
+            time.sleep(1.0 + attempt)
+            continue
+        if r.status_code == 200:
+            return "taken"
+        if r.status_code == 404:
+            return "available"
+        time.sleep(1.5 * (attempt + 1))  # 429 / 5xx: back off and retry
+    return "unknown"
 
 
 def _slug(name: str) -> str:
@@ -164,12 +174,18 @@ def name_ideas(v: Venture, count: int = 8) -> list[dict[str, Any]]:
         core = (words[0] if words else "Atlas").capitalize()
         seeds = [f"{core} Shield", f"{core} Labs", f"Clear{core}", f"{core}wise", f"Bright {core}", f"{core} Works",
                  f"True{core}", f"{core} Partners"]
+    import time
+
     out = []
     for n in list(dict.fromkeys(seeds))[:count]:
         s = _slug(n)
         if not s:
             continue
-        out.append({"name": n, "domains": {f"{s}.com.au": domain_status(f"{s}.com.au"), f"{s}.com": domain_status(f"{s}.com")}})
+        domains = {}
+        for d in (f"{s}.com.au", f"{s}.com"):
+            domains[d] = domain_status(d)
+            time.sleep(0.4)  # be polite to the public registries
+        out.append({"name": n, "domains": domains})
     return out
 
 

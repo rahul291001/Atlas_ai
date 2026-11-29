@@ -220,7 +220,7 @@ def test_speakable_text():
     from atlas.modules.voice.engine import speakable
 
     t = speakable("**Done.** Spent $1,334.06 (8.4%) on food. ⚠ Check task #12 → tomorrow 🎉")
-    assert "*" not in t and "1,334 dollars 6" in t and "8.4 percent" in t and "number 12" in t and "🎉" not in t
+    assert "*" not in t and "1,334 dollars" in t and "dollars 6" not in t and "8.4 percent" in t and "number 12" in t and "🎉" not in t
 
 
 def test_voice_roundtrip_with_real_models(client):

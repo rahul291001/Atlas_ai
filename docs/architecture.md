@@ -50,6 +50,10 @@ Model replies are checked for figures no tool produced. Scores, totals, forecast
 | `career` | Adzuna, Remotive, user URLs (JSON-LD), pasted ads | explainable scoring, visa-aware blockers, fact-checked tailoring, DOCX |
 | `finance` | CommBank PDF (account and card), CSV | exact reconciliation, learned categories, recurring and subscription detection, insights |
 | `income` | Freelancer.com, HN, Frankfurter FX | fit, effort, effective AUD rate, competition, scam detection, ideas, plans |
+| `voice` | faster-whisper, Piper (local) | speech in/out, converse endpoint, mission briefing with figure grounding |
+| `venture` | RDAP (domain checks) | canvas, AU launch checklist, pricing maths, site generator, leads, invoices (GST) |
+| `life` | - | goals with pace, habit streaks, weekly review job |
+| `vault` | Ollama `nomic-embed-text` | chunking, cosine search with keyword fallback, cited answers |
 
 **Memory.** `memory_items` holds six kinds: profile, preference, project, event, context (expires after 24 h) and correction. You can view, edit and delete all of them. Secrets are refused. Approved RED actions are recorded as events. Corrections (email sender categories, transaction categories) are applied to future items.
 

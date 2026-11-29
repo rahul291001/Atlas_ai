@@ -1,6 +1,7 @@
 import clsx from 'clsx'
 import { AnimatePresence, motion } from 'motion/react'
-import { Bell, CheckCheck, Command, ShieldAlert } from 'lucide-react'
+import { Bell, CheckCheck, Command, Mic, ShieldAlert } from 'lucide-react'
+import { openVoice, useVoice } from '../../lib/voice'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../../lib/api'
@@ -33,6 +34,7 @@ export function Topbar({ onCommand }: { onCommand: () => void }) {
       </button>
 
       <div className="flex items-center gap-3">
+        <TalkButton />
         {!!status?.pending_approvals && (
           <motion.button initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} onClick={() => nav('/automation?tab=approvals')}
             className="flex items-center gap-2 rounded-xl border border-stop/40 bg-stop/10 px-3 py-1.5 text-xs font-medium text-stop shadow-[0_0_20px_-8px_rgb(251_113_133)] hover:bg-stop/20">
@@ -84,5 +86,18 @@ export function Topbar({ onCommand }: { onCommand: () => void }) {
         </div>
       </div>
     </header>
+  )
+}
+
+function TalkButton() {
+  const v = useVoice()
+  const active = v.open && v.mode !== 'idle'
+  return (
+    <motion.button whileTap={{ scale: 0.92 }} onClick={() => openVoice()} title="Talk to ATLAS (Ctrl+Shift+Space)"
+      className={clsx('relative flex items-center gap-2 overflow-hidden rounded-xl border px-3 py-1.5 text-xs font-medium transition-all',
+        active ? 'border-magenta/60 bg-magenta/15 text-white' : 'border-cyan/30 bg-gradient-to-r from-cyan/10 to-violet/10 text-ink hover:border-cyan/60 hover:shadow-[0_0_22px_-8px_rgb(34_211_238)]')}>
+      <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-cyan opacity-60" /><span className="relative h-2 w-2 rounded-full bg-cyan" /></span>
+      <Mic className="h-4 w-4" />Talk
+    </motion.button>
   )
 }

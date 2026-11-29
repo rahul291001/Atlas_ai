@@ -60,6 +60,26 @@ Open **AI Assistant** (or press **Ctrl + K** anywhere) and ask, for example:
 
 Common requests are handled by deterministic rules, which are instant and need no AI. Anything else goes to the local model, which can only act through the same permission-checked tools. Every answer shows an execution trace and the verified tool results.
 
+## Talk to ATLAS
+
+- Press **Ctrl + Shift + Space** anywhere in Windows, or click **Talk**.
+- Speak naturally. ATLAS answers in a British neural voice and keeps listening until you say "thanks ATLAS".
+- Speech recognition (Whisper) and the voice (Piper) both run on your computer; audio never leaves it.
+- **Mission Briefing** reads your day aloud. It plays automatically the first time you open ATLAS each morning.
+- Urgent alerts (urgent email, budget check-ins, reminders) are announced out loud. You can turn this off under Settings → Voice.
+
+## More than an assistant
+
+| Area | What it does |
+|---|---|
+| **Venture Studio** | Turns an income idea into a business: lean canvas, Australian launch checklist (ABN, ASIC, GST, insurance), pricing calculator, name ideas with live domain checks, generated landing page, client pipeline, outreach drafts, GST-aware invoices, revenue tracking |
+| **Goals & Habits** | Goals with pace tracking and milestones; habit streaks; Sunday weekly review; say "I went to the gym" to log it |
+| **Knowledge Vault** | Notes and documents searched by meaning (local embeddings); answers cite your own files |
+| **Budgets** | Monthly limits with alerts. "Check in with me" limits make ATLAS speak up when you cross them. Limits are suggested from your real averages |
+| **Career growth** | Job-market snapshot, skill-gap learning plan with free resources, mock interviews by voice, and learning from jobs you dismiss |
+| **Email actions** | Invite → calendar (approval), bill → task, recruiter email → scored job, bank-statement attachment → finance import |
+| **Reliability** | Encrypted off-site backups (OneDrive, AES-256), weekly self-check, one-click "Update ATLAS" in the tray |
+
 ## Permissions
 
 | Level | Behaviour | Examples |

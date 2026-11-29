@@ -69,7 +69,9 @@ def mission(session: Session) -> dict[str, Any]:
     bills = [i["bill"] for i in fin_items if "bill" in i]
     if bills:
         b0 = bills[0]
-        facts.append(f"Next bill: {b0['merchant']} about ${b0['amount']:,.0f} on {b0['date']}.")
+        from datetime import date as _date
+
+        facts.append(f"Next bill: {b0['merchant']} about ${b0['amount']:,.0f} on {_date.fromisoformat(b0['date']):%A %d %B}.")
 
     for key in ("budgets", "goals", "habits", "venture", "approvals"):
         s = sections.get(key)
